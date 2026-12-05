@@ -14,20 +14,26 @@ permissions:
   contents: read
 
 jobs:
-  ipa:
-    runs-on: macos-latest  # Xcode + Apple signing required; never build IPA elsewhere
+  ios:
+    runs-on: macos-latest  # Xcode compilation; IPA signing requires Apple credentials
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Build IPA (unsigned by default; signing needs secrets)
+      - name: Compile unsigned iOS archive (Flutter template)
         run: |
+          flutter create --project-name runner --platforms=ios .
           flutter pub get
-          flutter build ipa --release --no-codesign || flutter build ipa --release
+          flutter build ipa --release --no-codesign
+      - name: Package unsigned Xcode archive
+        run: |
+          test -d build/ios/archive/Runner.xcarchive
+          mkdir -p build/ios/unsigned
+          ditto -c -k --keepParent build/ios/archive/Runner.xcarchive build/ios/unsigned/Runner.xcarchive.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: app-release.ipa
-          path: build/ios/ipa/
+          name: app-ios-unsigned-xcarchive.zip
+          path: build/ios/unsigned/Runner.xcarchive.zip
           retention-days: 1
