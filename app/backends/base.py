@@ -35,8 +35,10 @@ class BuildBackend(ABC):
         """Start a remote build; returns a provider run identifier."""
 
     @abstractmethod
-    async def get_build_status(self, run_id: str) -> BuildStatusInfo:
-        """Poll provider status for a previously submitted build."""
+    async def get_build_status(
+        self, run_id: str, requested_extension: str | None = None
+    ) -> BuildStatusInfo:
+        """Poll provider status, optionally selecting the requested artifact type."""
 
     @abstractmethod
     async def cancel_build(self, run_id: str) -> bool:

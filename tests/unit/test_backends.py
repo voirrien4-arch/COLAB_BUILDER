@@ -38,7 +38,15 @@ async def test_submit_and_poll_success(monkeypatch):
         if request.url.path.endswith("/dispatches"):
             return httpx.Response(204)
         if "/actions/workflows/" in request.url.path and request.url.path.endswith("/runs"):
-            return httpx.Response(200, json={"workflow_runs": [{"id": 42, "head_branch": "main"}]})
+            return httpx.Response(
+                200,
+                json={
+                    "workflow_runs": [
+                        {"id": 99, "head_branch": "main", "display_title": "build-other"},
+                        {"id": 42, "head_branch": "main", "display_title": "build-build_1"},
+                    ]
+                },
+            )
         if request.url.path.endswith("/actions/runs/42"):
             return httpx.Response(
                 200,
@@ -146,4 +154,34 @@ async def test_download_artifact_retries_transient_timeout(monkeypatch):
     content = await backend.download_artifact("https://api.github.test/artifacts/1/zip")
     assert content == b"artifact-content"
     assert attempts == 2
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_selects_requested_artifact_type(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_OWNER", "o")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "r")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/actions/runs/42"):
+            return httpx.Response(200, json={"status": "completed", "conclusion": "success"})
+        if request.url.path.endswith("/artifacts"):
+            return httpx.Response(
+                200,
+                json={
+                    "artifacts": [
+                        {"name": "application-apk", "archive_download_url": "https://test/apk"},
+                        {"name": "application-aab", "archive_download_url": "https://test/aab"},
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    backend = GitHubActionsBackend(client=_client(handler))
+    info = await backend.get_build_status("42", "aab")
+    assert info.artifact_urls == ["https://test/aab"]
     get_settings.cache_clear()

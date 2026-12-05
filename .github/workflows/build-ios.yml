@@ -1,4 +1,5 @@
 name: build-ios
+run-name: build-${{ inputs.build_id }}
 
 on:
   workflow_dispatch:
@@ -9,31 +10,65 @@ on:
       command_json:
         required: true
         type: string
+      source_repository:
+        required: true
+        type: string
+      source_ref:
+        default: main
+        type: string
+      source_subdirectory:
+        default: .
+        type: string
+      project_name:
+        default: generated_app
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   ios:
-    runs-on: macos-latest  # Xcode compilation; IPA signing requires Apple credentials
+    runs-on: macos-latest
     timeout-minutes: 90
+    env:
+      APP_DIR: _source/${{ inputs.source_subdirectory }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check out application source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.BUILDER_GITHUB_TOKEN }}
+          path: _source
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Compile unsigned iOS archive (Flutter template)
-        run: |
-          flutter create --project-name runner --platforms=ios .
-          flutter pub get
-          flutter build ipa --release --no-codesign
+          cache: true
+      - name: Prepare requested source and permissions
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: python scripts/prepare_flutter_source.py --workspace "$GITHUB_WORKSPACE" --app-dir "$APP_DIR" --project-name "$PROJECT_NAME" --platform ios
+      - name: Resolve dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+      - name: Run application tests
+        working-directory: ${{ env.APP_DIR }}
+        run: if [ -d test ]; then flutter test; fi
+      - name: Analyze application source
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze
+      - name: Compile unsigned iOS archive
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build ipa --release --no-codesign
       - name: Package unsigned Xcode archive
+        working-directory: ${{ env.APP_DIR }}
         run: |
           test -d build/ios/archive/Runner.xcarchive
           mkdir -p build/ios/unsigned
           ditto -c -k --keepParent build/ios/archive/Runner.xcarchive build/ios/unsigned/Runner.xcarchive.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: app-ios-unsigned-xcarchive.zip
-          path: build/ios/unsigned/Runner.xcarchive.zip
-          retention-days: 1
+          name: application-ios-unsigned.zip
+          path: ${{ env.APP_DIR }}/build/ios/unsigned/Runner.xcarchive.zip
+          retention-days: 7

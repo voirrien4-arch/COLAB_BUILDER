@@ -1,0 +1,97 @@
+"""Prepare a checked-out Flutter source tree inside an isolated CI runner."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+from pathlib import Path
+
+
+def _android_permissions(app_dir: Path, pubspec: str) -> None:
+    manifest = app_dir / "android/app/src/main/AndroidManifest.xml"
+    if not manifest.is_file():
+        raise RuntimeError("Android manifest was not generated")
+    permissions = {"android.permission.INTERNET"}
+    if "geolocator:" in pubspec:
+        permissions.update(
+            {"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}
+        )
+    text = manifest.read_text(encoding="utf-8")
+    additions = [
+        f'    <uses-permission android:name="{permission}" />'
+        for permission in sorted(permissions)
+        if permission not in text
+    ]
+    if additions:
+        marker = "    <application"
+        if marker not in text:
+            raise RuntimeError("Unexpected Android manifest structure")
+        text = text.replace(marker, "\n".join(additions) + "\n" + marker, 1)
+        manifest.write_text(text, encoding="utf-8")
+
+
+def _ios_permissions(app_dir: Path, pubspec: str) -> None:
+    if "geolocator:" not in pubspec:
+        return
+    plist = app_dir / "ios/Runner/Info.plist"
+    if not plist.is_file():
+        raise RuntimeError("iOS Info.plist was not generated")
+    text = plist.read_text(encoding="utf-8")
+    key = "NSLocationWhenInUseUsageDescription"
+    if key not in text:
+        addition = (
+            f"\t<key>{key}</key>\n"
+            "\t<string>Votre position permet d\u2019afficher la météo locale.</string>\n"
+        )
+        text = text.replace("</dict>", addition + "</dict>", 1)
+        plist.write_text(text, encoding="utf-8")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--app-dir", required=True)
+    parser.add_argument("--project-name", required=True)
+    parser.add_argument("--platform", required=True, choices=["android", "windows", "ios", "web"])
+    args = parser.parse_args()
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", args.project_name):
+        raise ValueError("Invalid Dart project name")
+
+    workspace = Path(args.workspace).resolve()
+    source_root = (workspace / "_source").resolve()
+    app_dir = (workspace / args.app_dir).resolve()
+    if source_root not in app_dir.parents:
+        raise ValueError("Application source must stay inside the isolated _source directory")
+    pubspec_path = app_dir / "pubspec.yaml"
+    if not pubspec_path.is_file():
+        raise FileNotFoundError(
+            f"No pubspec.yaml found in the requested source directory: {app_dir}"
+        )
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", args.platform):
+        raise ValueError("Invalid platform")
+    pubspec = pubspec_path.read_text(encoding="utf-8")
+
+    if not (app_dir / args.platform).is_dir():
+        subprocess.run(
+            [
+                "flutter",
+                "create",
+                "--project-name",
+                args.project_name,
+                "--platforms",
+                args.platform,
+                ".",
+            ],
+            cwd=app_dir,
+            check=True,
+        )
+    if args.platform == "android":
+        _android_permissions(app_dir, pubspec)
+    if args.platform == "ios":
+        _ios_permissions(app_dir, pubspec)
+    print(f"Prepared Flutter source: {app_dir}")
+
+
+if __name__ == "__main__":
+    main()

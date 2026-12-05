@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 
 from app.backends.base import BuildBackend, BuildStatusInfo, BuildSubmission
+from app.backends.github_actions.sources import resolve_source_inputs
 from app.core.config import get_settings
 from app.core.exceptions import BackendUnavailableError, BuildFailedError
 from app.schemas.build import BuildCommandV1
@@ -35,6 +36,16 @@ STATUS_MAP = {
     "pending": "queued",
     "completed": "success",
 }
+PREFERRED_ARTIFACTS = {
+    "apk": "application-apk",
+    "aab": "application-aab",
+    "exe": "application-exe",
+    "msi": "application-msi",
+    "ipa": "application-ipa",
+    "web": "application-web.zip",
+    "zip": "application-web.zip",
+}
+
 CONCLUSION_MAP = {
     "success": "success",
     "failure": "failure",
@@ -85,12 +96,17 @@ class GitHubActionsBackend(BuildBackend):
     async def submit_build(self, command: BuildCommandV1, build_id: str) -> BuildSubmission:
         _token, owner, repo, _ = self._require_config()
         workflow = self._workflow_for(command)
+        source = resolve_source_inputs(command, f"{owner}/{repo}")
         client = await self._http()
         payload = {
             "ref": "main",
             "inputs": {
                 "build_id": build_id,
                 "command_json": command.normalized_json(),
+                "source_repository": source.repository,
+                "source_ref": source.ref,
+                "source_subdirectory": source.subdirectory,
+                "project_name": source.project_name,
             },
         }
         resp = await client.post(
@@ -102,17 +118,21 @@ class GitHubActionsBackend(BuildBackend):
             raise BuildFailedError(
                 f"workflow_dispatch failed with HTTP {resp.status_code}: {resp.text[:300]}"
             )
-        # Resolve the run id for the dispatched workflow.
-        runs = await client.get(
-            f"/repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
-            params={"per_page": 5},
-        )
         run_id = ""
-        if runs.status_code == 200:
-            for run in runs.json().get("workflow_runs", []):
-                if str(run.get("id")) and run.get("head_branch") == "main":
-                    run_id = str(run["id"])
-                    break
+        for attempt in range(12):
+            runs = await client.get(
+                f"/repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
+                params={"event": "workflow_dispatch", "per_page": 10},
+            )
+            if runs.status_code == 200:
+                for run in runs.json().get("workflow_runs", []):
+                    if run.get("display_title") == f"build-{build_id}" and run.get("id"):
+                        run_id = str(run["id"])
+                        break
+            if run_id:
+                break
+            if attempt < 11:
+                await asyncio.sleep(2)
         log.info("github workflow dispatched", extra={"build_id": build_id})
         return BuildSubmission(
             run_id=run_id or f"workflow:{workflow}",
@@ -120,7 +140,9 @@ class GitHubActionsBackend(BuildBackend):
             details={"workflow": workflow},
         )
 
-    async def get_build_status(self, run_id: str) -> BuildStatusInfo:
+    async def get_build_status(
+        self, run_id: str, requested_extension: str | None = None
+    ) -> BuildStatusInfo:
         _, owner, repo, _ = self._require_config()
         client = await self._http()
         if run_id.startswith("workflow:"):
@@ -137,7 +159,11 @@ class GitHubActionsBackend(BuildBackend):
         if status == "success":
             art = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}/artifacts")
             if art.status_code == 200:
-                artifacts = [a["archive_download_url"] for a in art.json().get("artifacts", [])]
+                entries = art.json().get("artifacts", [])
+                preferred_name = PREFERRED_ARTIFACTS.get(requested_extension or "")
+                preferred = [a for a in entries if a.get("name") == preferred_name]
+                selected = preferred or entries
+                artifacts = [a["archive_download_url"] for a in selected]
         return BuildStatusInfo(
             status=status,
             conclusion=conclusion,

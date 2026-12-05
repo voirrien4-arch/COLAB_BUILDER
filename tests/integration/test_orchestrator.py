@@ -21,7 +21,9 @@ class _FakeBackend(BuildBackend):
     async def submit_build(self, command, build_id: str) -> BuildSubmission:
         return BuildSubmission(run_id="run-x", backend=self.name)
 
-    async def get_build_status(self, run_id: str) -> BuildStatusInfo:
+    async def get_build_status(
+        self, run_id: str, requested_extension: str | None = None
+    ) -> BuildStatusInfo:
         return BuildStatusInfo(status="success", artifact_urls=["https://fake.test/a.apk"])
 
     async def cancel_build(self, run_id: str) -> bool:

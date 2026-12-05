@@ -69,7 +69,7 @@ class Orchestrator:
         timeout = command.timeout_seconds or settings.BUILD_TIMEOUT_SECONDS
         deadline = asyncio.get_event_loop().time() + timeout
         while True:
-            info = await backend.get_build_status(run_id)
+            info = await backend.get_build_status(run_id, command.extension)
             if info.status == "success":
                 await build_service.transition(session, record, "packaging")
                 await self._deliver(session, record, command, backend, info.artifact_urls)
