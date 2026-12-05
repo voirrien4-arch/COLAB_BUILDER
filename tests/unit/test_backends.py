@@ -95,3 +95,25 @@ async def test_missing_config_raises(monkeypatch):
     with pytest.raises(BackendUnavailableError):
         await backend.submit_build(_cmd(), "build_3")
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_download_artifact_follows_redirect(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_OWNER", "o")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "r")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/artifacts/1/zip":
+            return httpx.Response(302, headers={"Location": "https://cdn.github.test/app.zip"})
+        if request.url.path == "/app.zip":
+            return httpx.Response(200, content=b"artifact-content")
+        return httpx.Response(404)
+
+    backend = GitHubActionsBackend(client=_client(handler))
+    content = await backend.download_artifact("https://api.github.test/artifacts/1/zip")
+    assert content == b"artifact-content"
+    get_settings.cache_clear()

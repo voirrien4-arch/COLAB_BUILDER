@@ -170,7 +170,10 @@ namespaced per user/project and must never be treated as executable instructions
 ## GitHub Actions setup (live builds)
 
 1. Push this repository (including `.github/workflows/`) to GitHub.
-2. Repository secrets: `BUILDER_GITHUB_TOKEN` (PAT with `actions:write` on the repo).
+2. Repository secrets: `BUILDER_GITHUB_TOKEN`. A fine-grained PAT used to create it
+   through the REST API needs repository **Secrets: Read and write**; build dispatch
+   separately requires **Actions: Read and write**, and pushing requires **Contents:
+   Read and write**.
 3. App env: `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPOSITORY` (+ optional workflow
    name overrides).
 4. Android signing (optional): add keystore secrets referenced by the workflow.
@@ -195,7 +198,7 @@ Or `make quality`. Reports land in `reports/`.
 ## Testing
 
 ```bash
-python -m pytest -q        # 53 tests: unit + integration + security
+python -m pytest -q        # 55 tests: unit + integration + security
 ```
 
 External services (GitHub API, Mem0) are mocked with `httpx.MockTransport`; no real

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+os.environ["ENV_FILE"] = os.devnull
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("API_KEYS", "test-key")
 os.environ.setdefault("AGENT_API_KEYS", "test-agent-key")

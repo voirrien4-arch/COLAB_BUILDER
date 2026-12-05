@@ -156,8 +156,8 @@ class GitHubActionsBackend(BuildBackend):
     async def download_artifact(self, artifact_url: str) -> bytes:
         _, _owner, _repo, _ = self._require_config()
         client = await self._http()
-        # artifact URLs already carry a temporary signed token; add auth header anyway.
-        resp = await client.get(artifact_url)
+        # GitHub's API URL redirects to a temporary signed storage URL.
+        resp = await client.get(artifact_url, follow_redirects=True)
         if resp.status_code != 200:
             raise BuildFailedError(f"Artifact download failed: HTTP {resp.status_code}")
         return resp.content

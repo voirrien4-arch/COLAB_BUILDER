@@ -28,3 +28,29 @@
 - Known limitations: no Docker daemon locally (compose untested on this host);
   RQ/Redis queue backend scaffolded but not exercised (no Redis locally);
   real APK/EXE/IPA compilation requires configured GitHub runners + credentials.
+
+## 2026-12-05 — GitHub deployment and real Android build
+
+- Removed a real Mem0 API key from tracked `.env.example`; secrets remain only in gitignored
+  `.env`. Rebuilt the unpublished local Git history so the key was never pushed. The exposed Mem0
+  key must still be rotated in the Mem0 dashboard.
+- Added CRLF-safe `.env` loading to `scripts/push_to_github.sh` and published commit `152cfe6` to
+  `https://github.com/voirrien4-arch/COLAB_BUILDER` on `main`.
+- Verified five active remote workflows: Android, Windows, iOS, web and quality.
+- Remote quality run `47513013504` succeeded: Ruff, Mypy, Bandit, Semgrep, CodeQL and tests all
+  completed successfully.
+- Dispatched Android workflow run `47514092581`, which completed successfully on `ubuntu-latest`
+  and produced `app-release.apk`. Downloaded and validated the GitHub artifact locally:
+  `artifacts/manual-android-001/app-release.apk`, 43,085,153 bytes, SHA-256
+  `0855c89697de9a27f5ff33fb92c61b1fd72c47faa09f0c2b0fd53ad4521fd22e`.
+  This proves the Flutter sample APK build only; no production signing, EXE or IPA is claimed.
+- Live adapter verification exposed HTTP 302 handling missing from artifact downloads. Added
+  `follow_redirects=True`, a mocked regression test, and verified the corrected adapter against
+  the real artifact (20,785,071-byte ZIP; identical APK checksum).
+- Isolated the test suite from real `.env` credentials using `ENV_FILE=os.devnull` in
+  `tests/conftest.py`. Full local suite: 55 passed, 0 failed, 0 skipped.
+- Final local quality rerun: Ruff clean (66 files), Mypy clean (51 files), Bandit 0 findings,
+  Semgrep 0 findings (297 rules/51 targets), CodeQL 0 findings (66 Python + 5 workflows).
+- GitHub repository secret `BUILDER_GITHUB_TOKEN` is not configured yet: the fine-grained PAT
+  needs repository **Secrets: Read and write** permission. Actions dispatch and Contents write
+  are already working. PyNaCl 1.6.2 was installed locally for libsodium secret encryption.
