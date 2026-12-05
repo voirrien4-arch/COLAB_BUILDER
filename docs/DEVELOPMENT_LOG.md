@@ -51,6 +51,8 @@
   `tests/conftest.py`. Full local suite: 55 passed, 0 failed, 0 skipped.
 - Final local quality rerun: Ruff clean (66 files), Mypy clean (51 files), Bandit 0 findings,
   Semgrep 0 findings (297 rules/51 targets), CodeQL 0 findings (66 Python + 5 workflows).
-- GitHub repository secret `BUILDER_GITHUB_TOKEN` is not configured yet: the fine-grained PAT
-  needs repository **Secrets: Read and write** permission. Actions dispatch and Contents write
-  are already working. PyNaCl 1.6.2 was installed locally for libsodium secret encryption.
+- GitHub repository secret `BUILDER_GITHUB_TOKEN` was encrypted with PyNaCl 1.6.2/libsodium,
+  created through the REST API and verified by listing repository secrets without reading its
+  value. The fine-grained PAT has Contents, Actions and Secrets write access on this repository.
+- Final remote quality run `47518536706` on commit `2068263` completed successfully with all six
+  jobs; local and remote `main` matched after the push.
