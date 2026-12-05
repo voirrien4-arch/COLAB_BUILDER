@@ -1,0 +1,51 @@
+rules:
+  - id: shell-injection-subprocess
+    languages: [python]
+    message: "subprocess with shell=True is forbidden; use structured argv lists."
+    severity: ERROR
+    patterns:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: os.system(...)
+
+  - id: eval-exec-usage
+    languages: [python]
+    message: "eval()/exec() on untrusted input is forbidden."
+    severity: ERROR
+    patterns:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: yaml-unsafe-load
+    languages: [python]
+    message: "Use yaml.safe_load, never yaml.load without SafeLoader."
+    severity: ERROR
+    pattern: yaml.load(..., Loader=yaml.Loader)
+
+  - id: hardcoded-secret-pattern
+    languages: [python]
+    message: "Possible hardcoded secret literal; use environment variables instead."
+    severity: WARNING
+    pattern-regex: >-
+      (?i)(api[_-]?key|secret|password|token|passwd|credential)\s*[:=]\s*["'][A-Za-z0-9_\-/+.]{8,}["']
+
+  - id: jwt-none-algorithm
+    languages: [python]
+    message: "JWT must never be decoded/encoded with alg=none."
+    severity: ERROR
+    pattern: jwt.decode(..., algorithms=["none"], ...)
+
+  - id: requests-no-verify
+    languages: [python]
+    message: "TLS verification must not be disabled."
+    severity: ERROR
+    patterns:
+      - pattern: requests.request(..., verify=False, ...)
+      - pattern: requests.get(..., verify=False, ...)
+      - pattern: httpx.AsyncClient(..., verify=False, ...)
+
+  - id: pickle-loads
+    languages: [python]
+    message: "pickle.loads on untrusted data is unsafe deserialization."
+    severity: ERROR
+    pattern: pickle.loads(...)

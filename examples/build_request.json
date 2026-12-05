@@ -1,0 +1,19 @@
+{
+  "idempotency_key": "demo-0001",
+  "command": {
+    "name": "ColabGN App",
+    "version": "1.0.0",
+    "creator_name": "DigitalLab GN",
+    "source": "ColabAI",
+    "extension": "apk",
+    "targets": ["android"],
+    "icon_url": "https://example.com/icon.png",
+    "prompt_value": "A simple stock-management app with a product list, add/remove and a real-time total.",
+    "framework": "auto",
+    "build_method": "auto",
+    "callback_url": "https://example.com/api/build-callback",
+    "memory_enabled": true,
+    "priority": 0,
+    "metadata": {"demo": true}
+  }
+}

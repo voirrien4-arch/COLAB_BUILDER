@@ -1,0 +1,182 @@
+"""GitHub Actions workflow_dispatch backend.
+
+Submits builds via the GitHub REST API, tracks workflow run IDs, polls status,
+lists artifacts, downloads them (they are temporary) and re-uploads them to the
+configured object storage. Never returns a raw GitHub artifact URL to clients.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import httpx
+
+from app.backends.base import BuildBackend, BuildStatusInfo, BuildSubmission
+from app.core.config import get_settings
+from app.core.exceptions import BackendUnavailableError, BuildFailedError
+from app.schemas.build import BuildCommandV1
+
+log = logging.getLogger(__name__)
+
+WORKFLOW_FOR_TARGET = {
+    "android": "GITHUB_WORKFLOW_ANDROID",
+    "windows": "GITHUB_WORKFLOW_WINDOWS",
+    "ios": "GITHUB_WORKFLOW_IOS",
+    "web": "GITHUB_WORKFLOW_WEB",
+}
+
+STATUS_MAP = {
+    "queued": "queued",
+    "in_progress": "running",
+    "waiting": "queued",
+    "requested": "queued",
+    "pending": "queued",
+    "completed": "success",
+}
+CONCLUSION_MAP = {
+    "success": "success",
+    "failure": "failure",
+    "cancelled": "cancelled",
+    "timed_out": "failure",
+    "skipped": "cancelled",
+}
+
+
+class GitHubActionsBackend(BuildBackend):
+    name = "github_actions"
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        self._client = client
+
+    def _settings(self):
+        return get_settings()
+
+    def _require_config(self) -> tuple[str, str, str, str]:
+        s = self._settings()
+        if not (s.GITHUB_TOKEN and s.GITHUB_OWNER and s.GITHUB_REPOSITORY):
+            raise BackendUnavailableError(
+                "GitHub Actions backend is not configured "
+                "(GITHUB_TOKEN/GITHUB_OWNER/GITHUB_REPOSITORY missing)"
+            )
+        return s.GITHUB_TOKEN, s.GITHUB_OWNER, s.GITHUB_REPOSITORY, s.GITHUB_API_BASE
+
+    async def _http(self) -> httpx.AsyncClient:
+        if self._client is None:
+            token, _, _, base = self._require_config()
+            self._client = httpx.AsyncClient(
+                base_url=base,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
+                },
+                timeout=30.0,
+            )
+        return self._client
+
+    def _workflow_for(self, command: BuildCommandV1) -> str:
+        s = self._settings()
+        target = command.targets[0] if command.targets else "android"
+        attr = WORKFLOW_FOR_TARGET.get(target, "GITHUB_WORKFLOW_ANDROID")
+        return getattr(s, attr)
+
+    async def submit_build(self, command: BuildCommandV1, build_id: str) -> BuildSubmission:
+        _token, owner, repo, _ = self._require_config()
+        workflow = self._workflow_for(command)
+        client = await self._http()
+        payload = {
+            "ref": "main",
+            "inputs": {
+                "build_id": build_id,
+                "command_json": command.normalized_json(),
+            },
+        }
+        resp = await client.post(
+            f"/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", json=payload
+        )
+        if resp.status_code == 503:
+            raise BackendUnavailableError("GitHub API unavailable (rate limit or outage)")
+        if resp.status_code not in (200, 201, 204):
+            raise BuildFailedError(
+                f"workflow_dispatch failed with HTTP {resp.status_code}: {resp.text[:300]}"
+            )
+        # Resolve the run id for the dispatched workflow.
+        runs = await client.get(
+            f"/repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
+            params={"per_page": 5},
+        )
+        run_id = ""
+        if runs.status_code == 200:
+            for run in runs.json().get("workflow_runs", []):
+                if str(run.get("id")) and run.get("head_branch") == "main":
+                    run_id = str(run["id"])
+                    break
+        log.info("github workflow dispatched", extra={"build_id": build_id})
+        return BuildSubmission(
+            run_id=run_id or f"workflow:{workflow}",
+            backend=self.name,
+            details={"workflow": workflow},
+        )
+
+    async def get_build_status(self, run_id: str) -> BuildStatusInfo:
+        _, owner, repo, _ = self._require_config()
+        client = await self._http()
+        if run_id.startswith("workflow:"):
+            return BuildStatusInfo(status="queued", details={"workflow": run_id})
+        resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}")
+        if resp.status_code != 200:
+            raise BackendUnavailableError(f"Cannot read run {run_id}: HTTP {resp.status_code}")
+        data = resp.json()
+        status = STATUS_MAP.get(data.get("status", ""), "running")
+        conclusion = CONCLUSION_MAP.get(data.get("conclusion") or "")
+        if status == "success" and conclusion is None:
+            conclusion = "success"
+        artifacts: list[str] = []
+        if status == "success":
+            art = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}/artifacts")
+            if art.status_code == 200:
+                artifacts = [a["archive_download_url"] for a in art.json().get("artifacts", [])]
+        return BuildStatusInfo(
+            status=status,
+            conclusion=conclusion,
+            logs_url=data.get("html_url"),
+            artifact_urls=artifacts,
+            details={"run_id": run_id},
+        )
+
+    async def cancel_build(self, run_id: str) -> bool:
+        _, owner, repo, _ = self._require_config()
+        client = await self._http()
+        if run_id.startswith("workflow:"):
+            return False
+        resp = await client.post(f"/repos/{owner}/{repo}/actions/runs/{run_id}/cancel")
+        return resp.status_code in (200, 202)
+
+    async def download_artifact(self, artifact_url: str) -> bytes:
+        _, _owner, _repo, _ = self._require_config()
+        client = await self._http()
+        # artifact URLs already carry a temporary signed token; add auth header anyway.
+        resp = await client.get(artifact_url)
+        if resp.status_code != 200:
+            raise BuildFailedError(f"Artifact download failed: HTTP {resp.status_code}")
+        return resp.content
+
+    async def get_logs(self, run_id: str) -> str:
+        _, owner, repo, _ = self._require_config()
+        client = await self._http()
+        if run_id.startswith("workflow:"):
+            return ""
+        resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}/logs")
+        if resp.status_code != 200:
+            return f"(logs unavailable: HTTP {resp.status_code})"
+        return "(redirect to zip logs) " + resp.headers.get("location", "")
+
+    async def get_backend_health(self) -> dict[str, Any]:
+        try:
+            _token, owner, repo, _ = self._require_config()
+        except BackendUnavailableError as exc:
+            return {"healthy": False, "reason": str(exc)}
+        client = await self._http()
+        resp = await client.get(f"/repos/{owner}/{repo}")
+        return {"healthy": resp.status_code == 200, "http": resp.status_code}

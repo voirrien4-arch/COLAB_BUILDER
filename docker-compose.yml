@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/builder.db
+      STORAGE_PROVIDER: local
+      STORAGE_DIR: /data/artifacts
+    volumes:
+      - builder-data:/data
+    restart: unless-stopped
+
+  # Production: swap sqlite for PostgreSQL and enable Redis-backed queue.
+  # db:
+  #   image: postgres:16
+  #   environment:
+  #     POSTGRES_DB: builder
+  #     POSTGRES_USER: builder
+  #     POSTGRES_PASSWORD: changeme
+  # redis:
+  #   image: redis:7-alpine
+
+volumes:
+  builder-data:

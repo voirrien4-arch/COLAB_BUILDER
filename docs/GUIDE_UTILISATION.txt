@@ -1,0 +1,363 @@
+============================================================================
+ GUIDE D'UTILISATION — colab_digitalLAB_GN_builder
+ Plateforme de compilation d'applications (Android / Windows / iOS / Web)
+============================================================================
+
+Ce guide explique comment installer, configurer et utiliser la plateforme.
+L'API est "API-first" : elle peut être utilisée directement par un site web
+externe, sans interface graphique.
+
+------------------------------------------------------------------------
+1. PRÉREQUIS
+------------------------------------------------------------------------
+- Python 3.12+
+- Docker (optionnel, pour le déploiement en conteneur)
+- Un token GitHub (PAT) + un dépôt contenant les workflows de
+  .github/workflows/ pour les compilations réelles
+- Clé API Mem0 (optionnelle, pour la mémoire persistante)
+
+------------------------------------------------------------------------
+2. INSTALLATION LOCALE
+------------------------------------------------------------------------
+Ouvrir un terminal dans le dossier du projet :
+
+    python -m venv .venv
+
+    # Windows (PowerShell / cmd)
+    .venv\Scripts\pip install -r requirements.txt
+
+    # Linux / macOS
+    .venv/bin/pip install -r requirements.txt
+
+    # Copier le modèle de configuration puis l'éditer
+    cp .env.example .env        # Windows : copy .env.example .env
+
+------------------------------------------------------------------------
+3. LANCEMENT
+------------------------------------------------------------------------
+    # Windows
+    .venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload
+
+    # Linux / macOS
+    .venv/bin/python -m uvicorn app.main:app --port 8000 --reload
+
+    # Ou avec Makefile
+    make dev
+
+La documentation interactive de l'API est disponible sur :
+    http://localhost:8000/docs
+
+Avec Docker :
+    docker compose up -d --build
+
+------------------------------------------------------------------------
+4. VARIABLES D'ENVIRONNEMENT ESSENTIELLES (.env)
+------------------------------------------------------------------------
+  APP_ENV=development
+  API_KEYS=dev-only-key-change-me        # clé(s) clientes, séparées par ","
+  AGENT_API_KEYS=                        # clé(s) de l'agent IA
+  CALLBACK_SECRET=                       # secret HMAC des callbacks
+
+  DATABASE_URL=sqlite+aiosqlite:///./builder.db
+  QUEUE_BACKEND=asyncio                  # asyncio | rq (nécessite Redis)
+  MAX_CONCURRENT_BUILDS=3
+  BUILD_TIMEOUT_SECONDS=3600
+
+  # Backend de compilation GitHub Actions
+  GITHUB_TOKEN=
+  GITHUB_OWNER=
+  GITHUB_REPOSITORY=
+  GITHUB_WORKFLOW_ANDROID=build-android.yml
+  GITHUB_WORKFLOW_WINDOWS=build-windows.yml
+  GITHUB_WORKFLOW_IOS=build-ios.yml
+  GITHUB_WORKFLOW_WEB=build-web.yml
+
+  # Mémoire Mem0
+  MEMORY_PROVIDER=disabled               # disabled | mem0_api | mem0_self_hosted
+  MEM0_API_KEY=
+  MEM0_BASE_URL=https://api.mem0.ai
+
+  # Stockage des artefacts
+  STORAGE_PROVIDER=local                 # local | s3
+  STORAGE_DIR=./artifacts
+  STORAGE_BUCKET=
+  STORAGE_ENDPOINT=
+  STORAGE_ACCESS_KEY=
+  STORAGE_SECRET_KEY=
+  DOWNLOAD_URL_BASE=http://localhost:8000
+
+  # Sécurité / limites
+  MAX_REQUEST_BYTES=65536
+  RATE_LIMIT_PER_MINUTE=60
+  ALLOWED_CALLBACK_HOSTS=
+  ALLOWED_ICON_HOSTS=
+
+Toutes les variables sont validées au démarrage. Les credentials manquants
+ne bloquent pas le reste : sans GITHUB_TOKEN, les builds échouent proprement
+avec UNSUPPORTED_TARGET ; sans Mem0, la mémoire est en mode "disabled".
+
+------------------------------------------------------------------------
+5. CONTRAT JSON D'UNE COMMANDE DE BUILD
+------------------------------------------------------------------------
+POST /api/v1/builds  avec l'en-tête  X-API-Key: <clé API>
+
+Champs OBLIGATOIRES :
+    name          nom de l'application (1-80 caractères)
+    version       version au format semver (ex : 1.0.0)
+    extension     apk | aab | exe | msi | ipa | web | zip
+    prompt_value  description naturelle de l'app (1-8000 caractères)
+
+Champs OPTIONNELS (avec valeurs par défaut) :
+    creator_name          "Unknown"
+    source                "anonymous"        ex : "ColabAI"
+    targets               []                 android | windows | ios | web
+    icon_url              null               URL http(s) de l'icône
+    framework             "auto"             auto|flutter|kotlin|java|react-native|capacitor|dotnet|electron|tauri|swift|react|vue|next|vite|angular
+    build_method          "auto"             auto|github_actions|self_hosted|docker|daytona
+    callback_url          null               URL de notification de fin
+    memory_enabled        true
+    metadata              {}
+    source_request_id     null
+    project_id            null
+    priority              0                  -100 à +100
+    timeout_seconds       null               60 à 86400
+    signing_profile       null
+    source_code_reference null               URL git ou repo://
+
+IMPORTANT :
+  - prompt_value est du texte NON fiable. Il n'est JAMAIS exécuté comme
+    commande shell ; il transite comme donnée dans le JSON envoyé au runner.
+  - Les champs inconnus sont rejetés (extra="forbid").
+  - Le champ "source" identifie la plateforme d'origine (ex : ColabAI),
+    ce n'est pas le code source.
+  - "extension" et "targets" doivent rester cohérents (apk => android,
+    exe/msi => windows, ipa => ios, web => web).
+
+EXEMPLE COMPLET (fichier examples/build_request.json) :
+{
+  "idempotency_key": "demo-0001",
+  "command": {
+    "name": "ColabGN App",
+    "version": "1.0.0",
+    "creator_name": "DigitalLab GN",
+    "source": "ColabAI",
+    "extension": "apk",
+    "targets": ["android"],
+    "icon_url": "https://example.com/icon.png",
+    "prompt_value": "A simple stock-management app with a product list, add/remove and a real-time total.",
+    "framework": "auto",
+    "build_method": "auto",
+    "callback_url": "https://example.com/api/build-callback",
+    "memory_enabled": true,
+    "priority": 0,
+    "metadata": {"demo": true}
+  }
+}
+
+------------------------------------------------------------------------
+6. UTILISATION DE L'API (exemples curl)
+------------------------------------------------------------------------
+Soumettre un build :
+    curl -X POST http://localhost:8000/api/v1/builds \
+      -H "X-API-Key: MA_CLE_API" \
+      -H "Content-Type: application/json" \
+      -d @examples/build_request.json
+
+    Réponse (202) :
+    {"build_id":"build_xxxx","status":"queued","idempotent_replay":false}
+
+    Si vous renvoyez le même "idempotency_key", vous récupérez le même
+    build_id avec "idempotent_replay": true (aucun doublon).
+
+Suivre l'état d'un build :
+    curl -H "X-API-Key: MA_CLE_API" \
+      http://localhost:8000/api/v1/builds/build_xxxx
+
+    Statuts possibles :
+      queued -> preparing -> building -> packaging -> uploading -> completed
+      failed / cancelled
+
+    Exemple de réponse "completed" :
+    {
+      "build_id":"build_xxxx","status":"completed","name":"ColabGN App",
+      "version":"1.0.0","extension":"apk","source":"ColabAI",
+      "download_url":"http://localhost:8000/api/v1/artifacts/build_xxxx/app.apk",
+      "sha256":"...", ...
+    }
+
+Annuler un build (si non terminé) :
+    curl -X POST -H "X-API-Key: MA_CLE_API" \
+      http://localhost:8000/api/v1/builds/build_xxxx/cancel
+
+Récupérer les logs du run :
+    curl -H "X-API-Key: MA_CLE_API" \
+      http://localhost:8000/api/v1/builds/build_xxxx/logs
+
+Métadonnées de l'artefact (URL, SHA-256, taille) :
+    curl -H "X-API-Key: MA_CLE_API" \
+      http://localhost:8000/api/v1/builds/build_xxxx/artifact
+
+Téléchargement direct de l'artefact (stockage local) :
+    curl -O -J -H "X-API-Key: MA_CLE_API" \
+      http://localhost:8000/api/v1/artifacts/build_xxxx/app.apk
+
+Liste des builds (filtres source / status / limit) :
+    curl -H "X-API-Key: MA_CLE_API" \
+      "http://localhost:8000/api/v1/builds?source=ColabAI&limit=10"
+
+Santé du service :
+    curl http://localhost:8000/api/v1/health
+
+------------------------------------------------------------------------
+7. NOTIFICATIONS (CALLBACKS)
+------------------------------------------------------------------------
+À la fin du build, la plateforme POST sur "callback_url" (si renseignée) :
+
+En-têtes :
+    X-Builder-Event: build.completed   (ou build.failed)
+    X-Builder-Timestamp: <epoch>
+    X-Builder-Signature: sha256=<hmac>  (si CALLBACK_SECRET est défini)
+
+Corps (succès) :
+    {"event":"build.completed","build_id":"...","source":"ColabAI",
+     "status":"completed","name":"...","version":"1.0.0","extension":"apk",
+     "download_url":"https://builder.example.com/api/v1/artifacts/...",
+     "sha256":"...","created_at":"2026-12-04T12:00:00+00:00"}
+
+Corps (échec) :
+    {"event":"build.failed","build_id":"...","status":"failed",
+     "error_code":"ANDROID_BUILD_FAILED","message":"...","retryable":false}
+
+La signature se calcule : HMAC-SHA256(secret, "<timestamp>.<corps_json>").
+Livraison avec nouvelle tentative exponentielle (défaut : 5 essais).
+L'URL passe une garde anti-SSRF (IP privées refusées, allowlist possible
+via ALLOWED_CALLBACK_HOSTS).
+
+------------------------------------------------------------------------
+8. API AGENT IA (INTÉGRATION D'UN AGENT EXTERNE)
+------------------------------------------------------------------------
+Authentification avec une clé d'AGENT (AGENT_API_KEYS), via X-API-Key.
+Capacités restreintes : soumettre, lire, annuler, expliquer, mémoire.
+
+    curl -X POST http://localhost:8000/api/v1/agent/builds \
+      -H "X-API-Key: MA_CLE_AGENT" -H "Content-Type: application/json" \
+      -d @examples/build_request.json
+
+    curl -H "X-API-Key: MA_CLE_AGENT" \
+      http://localhost:8000/api/v1/agent/builds/build_xxxx
+
+    curl -X POST -H "X-API-Key: MA_CLE_AGENT" \
+      http://localhost:8000/api/v1/agent/builds/build_xxxx/cancel
+
+    curl -H "X-API-Key: MA_CLE_AGENT" \
+      http://localhost:8000/api/v1/agent/builds/build_xxxx/explain
+
+    # Recherche mémoire
+    curl -X POST -H "X-API-Key: MA_CLE_AGENT" \
+      http://localhost:8000/api/v1/agent/memory/search \
+      -H "Content-Type: application/json" \
+      -d '{"user_id":"u1","query":"framework","project_id":"p1"}'
+
+    # Ajout mémoire
+    curl -X POST -H "X-API-Key: MA_CLE_AGENT" \
+      http://localhost:8000/api/v1/agent/memory/add \
+      -H "Content-Type: application/json" \
+      -d '{"user_id":"u1","text":"prefers flutter","category":"preference"}'
+
+L'agent n'accède JAMAIS aux secrets, aux clés de signature, aux bases de
+production, aux projets d'autres utilisateurs, ni au système de fichiers
+de l'hôte. Chaque action est journalisée dans reports/audit.log.
+
+------------------------------------------------------------------------
+9. API MÉMOIRE (côté client)
+------------------------------------------------------------------------
+    POST   /api/v1/memory/add      {"user_id":"u1","text":"...","category":"preference"}
+    POST   /api/v1/memory/search   {"user_id":"u1","query":"...","project_id":"p1","limit":5}
+    DELETE /api/v1/memory/{id}?user_id=u1
+    GET    /api/v1/memory/health
+
+Modes : MEMORY_PROVIDER=mem0_api (API managée Mem0) ou mem0_self_hosted
+(instance hébergée via MEM0_BASE_URL). Sans configuration, la mémoire est
+désactivée (les recherches renvoient des listes vides) — c'est un mode
+dégradé documenté, pas une erreur.
+
+------------------------------------------------------------------------
+10. CODES D'ERREUR COURANTS
+------------------------------------------------------------------------
+  VALIDATION_ERROR           JSON invalide / champ requis manquant (422)
+  AUTHENTICATION_ERROR       clé API absente ou incorrecte (401)
+  AUTHORIZATION_ERROR        agent non autorisé / hors périmètre (403)
+  RATE_LIMITED               trop de requêtes (429)
+  UNSUPPORTED_TARGET         extension/target/framework non supporté (422)
+  BACKEND_UNAVAILABLE        backend non configuré ou indisponible (503)
+  NOT_FOUND                  build ou artefact introuvable (404)
+  CONFLICT                   transition de cycle de vie illégale (409)
+
+  Codes de build (dans "error_code" d'un build "failed") :
+  ANDROID_GRADLE_VERSION     incompatibilité Gradle/AGP
+  ANDROID_JDK_MISMATCH       JDK incompatible avec AGP
+  ANDROID_SDK_MISSING        SDK Android absent du runner
+  ANDROID_SIGNING            keystore/mot de passe manquant ou invalide
+  ANDROID_OOM                Gradle en manque de mémoire
+  FLUTTER_PUB_CONFLICT       conflit de dépendances pub.dev
+  IOS_SIGNING                certificat/profil Apple manquant
+  WINDOWS_MSVC_MISSING       toolchain MSVC absente
+  WEB_NPM_CONFLICT           conflit npm / version Node
+  GITHUB_RATE_LIMIT          limite d'API GitHub atteinte (transitoire)
+  ARTIFACT_EXPIRED           URL d'artefact GitHub expirée
+  BUILD_TIMEOUT              build au-delà du délai configuré
+  UNKNOWN_BUILD_ERROR        aucune signature connue (voir les logs)
+
+------------------------------------------------------------------------
+11. DÉPANNAGE RAPIDE
+------------------------------------------------------------------------
+- "UNSUPPORTED_TARGET" : renseigner GITHUB_TOKEN, GITHUB_OWNER,
+  GITHUB_REPOSITORY dans .env puis redémarrer.
+- "AUTHENTICATION_ERROR" : vérifier la clé dans API_KEYS (ou AGENT_API_KEYS
+  pour l'agent).
+- Build bloqué en "queued" : vérifier que le worker tourne (processus API)
+  et que MAX_CONCURRENT_BUILDS > 0.
+- Mémoire vide : MEMORY_PROVIDER=disabled par défaut ; configurer Mem0.
+- Callbacks non reçus : vérifier CALLBACK_SECRET, l'URL (pas d'IP privée),
+  et ALLOWED_CALLBACK_HOSTS si défini.
+- Artefact non disponible : les URLs GitHub expirent ; la plateforme
+  ré-héberge automatiquement l'artefact sur son propre stockage.
+
+------------------------------------------------------------------------
+12. OUTILS DE QUALITÉ (commande locale)
+------------------------------------------------------------------------
+    make quality            # ruff + mypy + bandit + semgrep + pytest
+    scripts\run_quality.ps1 # (Windows PowerShell) avec rapports dans reports/
+
+    # CodeQL : exécuté en CI via .github/workflows/quality.yml
+    # (github/codeql-action), ou localement avec la CLI :
+    codeql database create reports/codeql-db --language=python
+    codeql database analyze reports/codeql-db \
+      --format=sarif-latest --output=reports/codeql.sarif
+
+------------------------------------------------------------------------
+13. MISE EN PRODUCTION (ÉTAPES)
+------------------------------------------------------------------------
+1. Pousser le projet sur GitHub (workflows inclus).
+2. Ajouter les secrets du dépôt :
+     - BUILDER_GITHUB_TOKEN (PAT avec permission actions:write)
+     - (Android) keystore + mots de passe de signature
+     - (iOS) certificat de distribution + provisioning profile
+3. Configurer .env :
+     APP_ENV=production
+     API_KEYS=<clés fortes>   (ne pas garder la clé de dev)
+     CALLBACK_SECRET=<secret aléatoire>
+     DATABASE_URL=postgresql+psycopg://... (recommandé en prod)
+     STORAGE_PROVIDER=s3  (ou garder local avec un volume persistant)
+     GITHUB_TOKEN / GITHUB_OWNER / GITHUB_REPOSITORY
+     MEMORY_PROVIDER=mem0_api, MEM0_API_KEY=...
+4. Lancer : docker compose up -d --build  (ou uvicorn avec plusieurs workers).
+5. Vérifier : GET /api/v1/health doit répondre "ok".
+
+RÈGLES DE SÉCURITÉ :
+  - Ne JAMAIS committer .env, keystore, certificats, tokens.
+  - Runners : Android/web -> ubuntu-latest, Windows -> windows-latest,
+    iOS -> macos-latest uniquement (jamais iOS sur un runner Linux/Windows).
+  - La signature est séparée de la compilation ; jamais de modification
+    automatique de la configuration de signature en production.
+============================================================================

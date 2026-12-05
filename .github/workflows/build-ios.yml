@@ -1,0 +1,33 @@
+name: build-ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        required: true
+        type: string
+      command_json:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-latest  # Xcode + Apple signing required; never build IPA elsewhere
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build IPA (unsigned by default; signing needs secrets)
+        run: |
+          flutter pub get
+          flutter build ipa --release --no-codesign || flutter build ipa --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release.ipa
+          path: build/ios/ipa/
+          retention-days: 1
