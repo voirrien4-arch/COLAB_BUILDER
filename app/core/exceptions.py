@@ -60,3 +60,8 @@ class BackendUnavailableError(BuilderError):
 class BuildFailedError(BuilderError):
     code = "BUILD_FAILED"
     status_code = 502
+
+
+class ArtifactValidationError(BuilderError):
+    code = "ARTIFACT_INVALID"
+    status_code = 502

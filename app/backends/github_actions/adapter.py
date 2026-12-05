@@ -7,6 +7,7 @@ configured object storage. Never returns a raw GitHub artifact URL to clients.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -71,7 +72,7 @@ class GitHubActionsBackend(BuildBackend):
                     "Accept": "application/vnd.github+json",
                     "X-GitHub-Api-Version": "2022-11-28",
                 },
-                timeout=30.0,
+                timeout=httpx.Timeout(30.0, read=180.0),
             )
         return self._client
 
@@ -156,11 +157,21 @@ class GitHubActionsBackend(BuildBackend):
     async def download_artifact(self, artifact_url: str) -> bytes:
         _, _owner, _repo, _ = self._require_config()
         client = await self._http()
-        # GitHub's API URL redirects to a temporary signed storage URL.
-        resp = await client.get(artifact_url, follow_redirects=True)
-        if resp.status_code != 200:
-            raise BuildFailedError(f"Artifact download failed: HTTP {resp.status_code}")
-        return resp.content
+        error = "unknown download error"
+        for attempt in range(3):
+            try:
+                # GitHub's API URL redirects to a temporary signed storage URL.
+                resp = await client.get(artifact_url, follow_redirects=True)
+                if resp.status_code == 200:
+                    return resp.content
+                error = f"HTTP {resp.status_code}"
+                if resp.status_code not in {429, 500, 502, 503, 504}:
+                    break
+            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                error = type(exc).__name__
+            if attempt < 2:
+                await asyncio.sleep(0.25 * (2**attempt))
+        raise BuildFailedError(f"Artifact download failed after retries: {error}")
 
     async def get_logs(self, run_id: str) -> str:
         _, owner, repo, _ = self._require_config()

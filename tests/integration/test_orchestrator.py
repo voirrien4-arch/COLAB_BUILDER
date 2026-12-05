@@ -2,12 +2,14 @@
 
 import hashlib
 import json
+import zipfile
+from io import BytesIO
 
 import httpx
 import pytest
 
 from app.backends.base import BuildBackend, BuildStatusInfo, BuildSubmission
-from app.models.base import get_session_factory
+from app.models.base import get_session_factory, init_db
 from app.orchestrator.engine import Orchestrator
 from app.schemas.build import BuildCommandV1
 from app.services import build_service
@@ -67,6 +69,7 @@ async def test_full_lifecycle_completes(monkeypatch, tmp_path):
             "callback_url": "https://example.com/cb",
         }
     )
+    await init_db()
     factory = get_session_factory()
     async with factory() as session:
         record, _ = await build_service.create_build(session, command, "e2e-1")
@@ -86,4 +89,42 @@ async def test_full_lifecycle_completes(monkeypatch, tmp_path):
     payload = json.loads(body)
     assert payload["event"] == "build.completed"
     assert payload["build_id"] == build_id
+    assert payload["artifact_extension"] == "apk"
+    get_settings.cache_clear()
+
+
+class _ZipBackend(_FakeBackend):
+    async def download_artifact(self, artifact_url: str) -> bytes:
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("app-release.apk", b"real-apk-payload")
+        return buffer.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_github_zip_is_unwrapped_before_storage(monkeypatch, tmp_path):
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "art"))
+    monkeypatch.setenv("DOWNLOAD_URL_BASE", "http://testserver")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    command = BuildCommandV1.model_validate(
+        {"name": "Zip E2E", "version": "1.0.0", "extension": "apk", "prompt_value": "zip"}
+    )
+    await init_db()
+    factory = get_session_factory()
+    async with factory() as session:
+        record, _ = await build_service.create_build(session, command, "e2e-zip-1")
+        build_id = record.build_id
+
+    await Orchestrator(backend=_ZipBackend()).run_build(build_id, command)
+
+    async with factory() as session:
+        record = await build_service.get_build(session, build_id)
+        assert record.status == "completed"
+        assert record.artifact_path.endswith(".apk")
+        assert record.sha256 == hashlib.sha256(b"real-apk-payload").hexdigest()
+        assert record.artifact_size == len(b"real-apk-payload")
+        stored = tmp_path / "art" / record.artifact_path
+        assert stored.read_bytes() == b"real-apk-payload"
     get_settings.cache_clear()

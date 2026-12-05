@@ -117,3 +117,33 @@ async def test_download_artifact_follows_redirect(monkeypatch):
     content = await backend.download_artifact("https://api.github.test/artifacts/1/zip")
     assert content == b"artifact-content"
     get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_download_artifact_retries_transient_timeout(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_OWNER", "o")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "r")
+    import app.backends.github_actions.adapter as github_adapter
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    attempts = 0
+
+    async def no_sleep(_delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(github_adapter.asyncio, "sleep", no_sleep)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise httpx.ReadTimeout("temporary timeout", request=request)
+        return httpx.Response(200, content=b"artifact-content")
+
+    backend = GitHubActionsBackend(client=_client(handler))
+    content = await backend.download_artifact("https://api.github.test/artifacts/1/zip")
+    assert content == b"artifact-content"
+    assert attempts == 2
+    get_settings.cache_clear()

@@ -5,11 +5,21 @@ orchestrates a build on the appropriate runner (GitHub Actions by default), stor
 artifact in your own storage and returns a **stable direct download URL** plus a signed
 callback to the originating source.
 
-Supported artifacts: **APK / AAB** (Android, ubuntu runners), **EXE / MSI** (Windows,
+Target artifact formats: **APK / AAB** (Android, ubuntu runners), **EXE / MSI** (Windows,
 windows runners), **IPA** (iOS, macOS runners only), **Web bundles / PWA** (ubuntu).
 
+The reusable Flutter sample workflows have been executed remotely and produce:
+- Android: a directly downloadable APK;
+- Web: a ZIP containing `index.html`, JavaScript and web assets;
+- Windows: a ZIP containing the PE executable and its required runtime/DLLs;
+- iOS: an **unsigned Xcode archive**, not an IPA. Signed IPA export requires Apple
+  credentials and a configured export step. AAB and MSI have not been remotely validated.
+
 > GitHub artifact URLs expire. This platform always re-uploads artifacts to its own
-> storage (`local` or S3-compatible) and only ever returns its own URLs.
+> storage (`local` or S3-compatible) and only ever returns its own URLs. Single native
+> files are unwrapped from GitHub's ZIP; multi-file bundles remain ZIP files. Successful
+> callbacks include `artifact_extension` so the requested and delivered types cannot be
+> silently confused.
 
 ## Architecture (summary)
 
@@ -198,7 +208,7 @@ Or `make quality`. Reports land in `reports/`.
 ## Testing
 
 ```bash
-python -m pytest -q        # 55 tests: unit + integration + security
+python -m pytest -q        # 65 tests: unit + integration + security
 ```
 
 External services (GitHub API, Mem0) are mocked with `httpx.MockTransport`; no real

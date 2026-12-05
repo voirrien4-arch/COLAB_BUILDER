@@ -56,3 +56,34 @@
   value. The fine-grained PAT has Contents, Actions and Secrets write access on this repository.
 - Final remote quality run `47518536706` on commit `2068263` completed successfully with all six
   jobs; local and remote `main` matched after the push.
+
+## 2026-12-05 — Web, Windows and unsigned iOS validation
+
+- Fixed all non-Android Flutter workflows to create their platform project before building.
+  Removed the iOS fallback that hid the initial unsigned-build error and attempted an
+  unconfigured signed build. The iOS workflow now packages only `Runner.xcarchive.zip` and
+  never labels it as IPA.
+- Remote quality run `47523900901` for workflow commit `b3b779d` completed successfully.
+- Real Web run `47524156791` succeeded on Ubuntu. Downloaded and verified the 13,975,482-byte
+  ZIP with `index.html`, `main.dart.js` and `flutter_service_worker.js`; SHA-256
+  `64fe18688f08a8b303550a0860e6435b011025e68f86e68dcb43c3a1713a6bbc`.
+- Real Windows run `47524160161` succeeded on Windows. Downloaded and verified the 11,072,581-byte
+  runtime bundle, including `runner.exe` (90,624-byte PE) and `flutter_windows.dll`. ZIP SHA-256
+  `09521626e9972a80a5878319aaae137f096a0f27d275e65f7354c11c7f452d70`;
+  EXE SHA-256 `38bdb835e2a83342a8efdb6b92da0fdbeb6dc0863d888f04c68179c5ef570bef`.
+- Real iOS run `47524166474` succeeded on macOS. Downloaded and verified the unsigned
+  `Runner.xcarchive.zip` (40,703,610 bytes), its `Info.plist` and 74,896-byte Mach-O application
+  binary. SHA-256 `2854cb77d5ad9b14c877de1f946c8327bf87f3861094829272545a4e20de4b1a`.
+  No IPA was present. Apple signing credentials and a signed export step remain necessary.
+- Real multi-artifact downloads exposed a transient `ReadTimeout`. GitHub downloads now use a
+  180-second read timeout and at most three attempts with backoff only for network timeouts,
+  connection errors, HTTP 429 and transient 5xx responses. A mocked retry regression test passes.
+- Added `app/orchestrator/artifacts.py`: single APK/AAB/IPA and standalone EXE/MSI files are
+  unwrapped from GitHub ZIP archives; Web and multi-file Windows releases remain ZIP bundles;
+  unsigned Xcode archives are rejected when IPA was requested. Callbacks now include the actual
+  `artifact_extension`. End-to-end storage verification confirms the APK bytes, size and checksum,
+  not the outer GitHub ZIP, are persisted.
+- Made the orchestrator integration test initialize its own database so it also passes alone.
+- Final local validation: 65 passed, 0 failed, 0 skipped. Ruff clean (68 files), Mypy clean
+  (52 files), Bandit 0 findings (2449 LOC), Semgrep 0 findings (297 rules/52 targets), CodeQL
+  0 findings. No rules were disabled or findings suppressed.

@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.exceptions import BuilderError
 from app.core.security import safe_filename
 from app.models.base import get_session_factory
+from app.orchestrator.artifacts import prepare_artifact
 from app.orchestrator.errors import classify_error, unknown_error
 from app.schemas.build import BuildCommandV1
 from app.services import build_service
@@ -110,6 +111,8 @@ class Orchestrator:
             )
             return
         data = await backend.download_artifact(artifact_urls[0])
+        if data:
+            data, delivered_extension = prepare_artifact(data, command.extension)
         if not data or len(data) < 16:
             await self._fail(
                 session,
@@ -119,7 +122,7 @@ class Orchestrator:
             )
             return
         checksum = sha256_of(data)
-        filename = safe_filename(f"{record.name}-{record.version}", record.extension)
+        filename = safe_filename(f"{record.name}-{record.version}", delivered_extension)
         key = f"{record.build_id}/{filename}"
         storage = get_storage()
         await build_service.transition(session, record, "uploading")
@@ -141,6 +144,7 @@ class Orchestrator:
             extra={
                 "download_url": url,
                 "sha256": checksum,
+                "artifact_extension": delivered_extension,
                 "created_at": datetime.now(UTC).isoformat(),
             },
         )

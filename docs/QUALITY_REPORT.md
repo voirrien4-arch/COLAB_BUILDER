@@ -1,24 +1,27 @@
 # QUALITY REPORT (2026-12-05)
 
-| Tool | Command | Result |
+| Tool | Command | Final result |
 |---|---|---|
-| Ruff | `ruff check app tests` + `ruff format --check app tests` | clean, 0 findings; 66 files formatted |
-| Mypy | `python -m mypy app` | Success: no issues in 51 source files |
-| Bandit | `bandit -r app` | No issues identified (2390 LOC), 0 skipped files |
-| Semgrep | `semgrep --config .semgrep.yml --config auto app tests` | 0 findings; 297 rules on 51 targets |
-| CodeQL | Local CLI v2.27.6: `codeql database create reports/codeql-db --language=python --overwrite` + `database analyze --format=sarif-latest` → `reports/codeql.sarif` | **0 results**; 66 Python + 5 workflow files scanned |
+| Ruff | `ruff check app tests` + `ruff format --check app tests` | clean, 0 findings; 68 files formatted |
+| Mypy | `python -m mypy app` | Success: no issues in 52 source files |
+| Bandit | `bandit -r app` | No issues identified (2449 LOC), 0 skipped files |
+| Semgrep | `semgrep --config .semgrep.yml --config auto app tests` | 0 findings; 297 rules on 52 targets |
+| CodeQL | Local CLI v2.27.6: `codeql database create reports/codeql-db --language=python --overwrite` + `database analyze --format=sarif-latest` → `reports/codeql.sarif` | **0 results**; 68 Python + 5 workflow files scanned |
 
-Tests: `python -m pytest --junitxml=reports/pytest.xml` → **55 passed, 0 failed, 0 skipped**.
+Tests: `python -m pytest --junitxml=reports/pytest.xml` → **65 passed, 0 failed, 0 skipped**.
 
-CodeQL initially flagged `py/path-injection` in the artifact download route; this was fixed with
-normalized real-path containment and re-analyzed to 0 findings. No rules were disabled and no
-findings were suppressed.
+No rules were disabled and no findings were suppressed. Earlier CodeQL `py/path-injection`
+findings in the artifact route were fixed with normalized real-path containment and re-analyzed
+to zero results.
 
-A live GitHub artifact test exposed an HTTP 302 handling defect in the GitHub Actions adapter.
-`download_artifact()` now follows GitHub's redirect to temporary storage, with a mocked regression
-test and verification against the real Android artifact. The real download returned the expected
-20,785,071-byte ZIP and APK SHA-256 `0855c89697de9a27f5ff33fb92c61b1fd72c47faa09f0c2b0fd53ad4521fd22e`.
+Live artifact validation led to three additional fixes, each with regression coverage:
+- follow GitHub's HTTP 302 redirect to temporary artifact storage;
+- retry only transient download failures (network errors, timeouts, HTTP 429/5xx), with a longer
+  read timeout for large artifacts;
+- normalize GitHub's outer ZIP so native files and multi-file bundles are stored under their real
+  delivered type, with the checksum calculated over the actual delivered bytes.
 
-Remote CI: GitHub Actions run `47513013504` completed successfully with all six jobs: Ruff, Mypy,
-Bandit, Semgrep, CodeQL and tests. `.github/workflows/quality.yml` runs all five tools on every
-push/PR.
+Remote GitHub quality runs `47513013504`, `47518536706`, `47521093715` and `47523900901` all
+completed successfully with Ruff, Mypy, Bandit, Semgrep, CodeQL and tests. The real Android, Web,
+Windows and unsigned iOS build runs are recorded in `DEVELOPMENT_LOG.md` together with verified
+artifact checksums.

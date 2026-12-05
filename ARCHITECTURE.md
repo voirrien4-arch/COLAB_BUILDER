@@ -38,6 +38,8 @@ in the database, so state survives restarts.
   workflow input payload; workflows execute fixed argv commands only.
 - **GitHub artifact URLs are temporary**, so artifacts are downloaded immediately and
   re-uploaded to configured storage; clients only see storage URLs (presigned for S3).
+  `orchestrator/artifacts.py` unwraps single native files, preserves required multi-file
+  bundles as ZIP and refuses to relabel an unsigned Xcode archive as IPA.
 - **Runner honesty:** Android/web → ubuntu, Windows → windows, iOS → macOS. Signing is
   separated from compilation (plans carry `needs_signing`).
 - **Memory is contextual, not authoritative:** Mem0 content is filtered (secrets
