@@ -11,7 +11,7 @@ from typing import Any
 from app.backends.base import BuildBackend
 from app.callbacks.sender import deliver_callback
 from app.core.config import get_settings
-from app.core.exceptions import BuilderError
+from app.core.exceptions import BackendUnavailableError, BuilderError
 from app.core.security import safe_filename
 from app.models.base import get_session_factory
 from app.orchestrator.artifacts import prepare_artifact
@@ -69,7 +69,26 @@ class Orchestrator:
         timeout = command.timeout_seconds or settings.BUILD_TIMEOUT_SECONDS
         deadline = asyncio.get_event_loop().time() + timeout
         while True:
-            info = await backend.get_build_status(run_id, command.extension)
+            try:
+                info = await backend.get_build_status(run_id, command.extension)
+            except BackendUnavailableError as exc:
+                # Transient provider or network errors must not turn the build
+                # into a terminal failure: keep polling until the deadline.
+                log.warning(
+                    "provider status temporarily unavailable",
+                    extra={"build_id": record.build_id, "reason": str(exc)},
+                )
+                if asyncio.get_event_loop().time() > deadline:
+                    await self._fail(
+                        session,
+                        record.build_id,
+                        "BACKEND_UNAVAILABLE",
+                        str(exc),
+                        retryable=True,
+                    )
+                    return
+                await asyncio.sleep(15)
+                continue
             if info.status == "success":
                 await build_service.transition(session, record, "packaging")
                 await self._deliver(session, record, command, backend, info.artifact_urls)

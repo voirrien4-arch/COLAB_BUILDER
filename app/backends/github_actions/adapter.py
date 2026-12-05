@@ -8,7 +8,9 @@ configured object storage. Never returns a raw GitHub artifact URL to clients.
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
+import zipfile
 from typing import Any
 
 import httpx
@@ -144,10 +146,13 @@ class GitHubActionsBackend(BuildBackend):
         self, run_id: str, requested_extension: str | None = None
     ) -> BuildStatusInfo:
         _, owner, repo, _ = self._require_config()
-        client = await self._http()
-        if run_id.startswith("workflow:"):
-            return BuildStatusInfo(status="queued", details={"workflow": run_id})
-        resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}")
+        try:
+            client = await self._http()
+            if run_id.startswith("workflow:"):
+                return BuildStatusInfo(status="queued", details={"workflow": run_id})
+            resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}")
+        except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            raise BackendUnavailableError(f"GitHub API unreachable: {type(exc).__name__}") from exc
         if resp.status_code != 200:
             raise BackendUnavailableError(f"Cannot read run {run_id}: HTTP {resp.status_code}")
         data = resp.json()
@@ -204,10 +209,18 @@ class GitHubActionsBackend(BuildBackend):
         client = await self._http()
         if run_id.startswith("workflow:"):
             return ""
-        resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}/logs")
+        logs_url = f"/repos/{owner}/{repo}/actions/runs/{run_id}/logs"
+        resp = await client.get(logs_url, follow_redirects=True)
         if resp.status_code != 200:
             return f"(logs unavailable: HTTP {resp.status_code})"
-        return "(redirect to zip logs) " + resp.headers.get("location", "")
+        try:
+            with zipfile.ZipFile(io.BytesIO(resp.content)) as archive:
+                return "\n".join(
+                    archive.read(name).decode("utf-8", errors="replace")
+                    for name in archive.namelist()
+                )
+        except zipfile.BadZipFile:
+            return resp.text
 
     async def get_backend_health(self) -> dict[str, Any]:
         try:

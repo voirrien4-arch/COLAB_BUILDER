@@ -61,6 +61,29 @@ jobs:
       - name: Build Windows release
         working-directory: ${{ env.APP_DIR }}
         run: flutter build windows --release
+      - name: Build and validate MSI installer
+        shell: pwsh
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          choco install wixtoolset --no-progress -y
+          $wix = "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin"
+          $release = Resolve-Path "$env:APP_DIR\build\windows\x64\runner\Release"
+          $installer = New-Item -ItemType Directory -Force "$env:APP_DIR\build\windows\installer"
+          & "$wix\heat.exe" dir "$release" -cg WeatherAppComponents -gg -scom -sreg -sfrag -srd -dr INSTALLFOLDER -out "$installer\Components.wxs"
+          if ($LASTEXITCODE -ne 0) { throw "WiX heat failed: $LASTEXITCODE" }
+          & "$wix\candle.exe" -arch x64 -out "$installer\Product.wixobj" "templates\windows_installer\Product.wxs"
+          if ($LASTEXITCODE -ne 0) { throw "WiX product compilation failed: $LASTEXITCODE" }
+          & "$wix\candle.exe" -arch x64 -out "$installer\Components.wixobj" "$installer\Components.wxs"
+          if ($LASTEXITCODE -ne 0) { throw "WiX component compilation failed: $LASTEXITCODE" }
+          & "$wix\light.exe" -out "$installer\weather_app.msi" "$installer\Product.wixobj" "$installer\Components.wixobj"
+          if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
+          & msiexec.exe /i "$installer\weather_app.msi" /qn /norestart /L*v "$installer\install.log"
+          if ($LASTEXITCODE -ne 0) { throw "MSI validation install failed: $LASTEXITCODE" }
+          $installedExe = Join-Path $env:ProgramFiles "COLAB Weather\$env:PROJECT_NAME.exe"
+          if (-not (Test-Path $installedExe)) { throw "Installed executable missing: $installedExe" }
+          & msiexec.exe /x "$installer\weather_app.msi" /qn /norestart
+          if ($LASTEXITCODE -ne 0) { throw "MSI validation uninstall failed: $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: application-exe
@@ -70,4 +93,9 @@ jobs:
         with:
           name: application-windows.zip
           path: ${{ env.APP_DIR }}/build/windows/x64/runner/Release/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-msi
+          path: ${{ env.APP_DIR }}/build/windows/installer/weather_app.msi
           retention-days: 7

@@ -64,6 +64,22 @@ SIGNATURES: list[ErrorSignature] = [
         retryable=True,
     ),
     ErrorSignature(
+        "FLUTTER_TEST_FAILED",
+        "error",
+        "android",
+        (r"\d+ tests? passed, \d+ failed", r"Some tests failed", r"Test failed"),
+        ("Application tests failed on the CI runner",),
+        ("Fix the failing Dart/Flutter tests before rebuilding",),
+    ),
+    ErrorSignature(
+        "FLUTTER_ANALYSIS_FAILED",
+        "error",
+        "android",
+        (r"Dart compiler", r"Compilation failed for testPath", r"already declared in this scope"),
+        ("Dart compilation or analyzer error in the application source",),
+        ("Fix the reported Dart error; run flutter analyze locally on the same SDK",),
+    ),
+    ErrorSignature(
         "FLUTTER_PUB_CONFLICT",
         "error",
         "android",
@@ -120,6 +136,19 @@ SIGNATURES: list[ErrorSignature] = [
         (r"timed out", r"deadline exceeded", r"job timeout"),
         ("Build exceeded the configured timeout",),
         ("Increase BUILD_TIMEOUT_SECONDS or optimize the build",),
+    ),
+    ErrorSignature(
+        "NETWORK_TRANSIENT",
+        "warning",
+        "infrastructure",
+        (
+            r"getaddrinfo failed",
+            r"Name or service not known",
+            r"Temporary failure in name resolution",
+        ),
+        ("Transient DNS or network failure reached the build provider",),
+        ("Retry automatically; the build continues on the provider",),
+        retryable=True,
     ),
 ]
 

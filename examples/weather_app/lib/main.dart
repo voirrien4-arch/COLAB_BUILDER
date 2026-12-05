@@ -350,7 +350,7 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: weather.hourly.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (context, index) => const SizedBox(width: 10),
             itemBuilder: (context, index) => _HourlyCard(weather: weather.hourly[index]),
           ),
         ),

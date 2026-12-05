@@ -26,11 +26,16 @@ void main() {
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       expect(request.url.host, 'api.open-meteo.com');
       expect(request.url.queryParameters['forecast_days'], '7');
-      return http.Response(jsonEncode(forecastJson()), 200);
+      return http.Response(
+        jsonEncode(forecastJson()),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
     });
     final repository = WeatherRepository(client);
 
