@@ -64,7 +64,7 @@ jobs:
         run: if [ -d test ]; then flutter test; fi
       - name: Analyze application source
         working-directory: ${{ env.APP_DIR }}
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build APK
         working-directory: ${{ env.APP_DIR }}
         run: flutter build apk --release

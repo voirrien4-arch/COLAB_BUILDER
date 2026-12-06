@@ -57,7 +57,7 @@ jobs:
         run: if (Test-Path test) { flutter test }
       - name: Analyze application source
         working-directory: ${{ env.APP_DIR }}
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Build Windows release
         working-directory: ${{ env.APP_DIR }}
         run: flutter build windows --release

@@ -75,7 +75,12 @@ SIGNATURES: list[ErrorSignature] = [
         "FLUTTER_ANALYSIS_FAILED",
         "error",
         "android",
-        (r"Dart compiler", r"Compilation failed for testPath", r"already declared in this scope"),
+        (
+            r"Dart compiler",
+            r"Compilation failed for testPath",
+            r"already declared in this scope",
+            r"\d+ issues? found",
+        ),
         ("Dart compilation or analyzer error in the application source",),
         ("Fix the reported Dart error; run flutter analyze locally on the same SDK",),
     ),

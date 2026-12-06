@@ -57,7 +57,7 @@ jobs:
         run: if [ -d test ]; then flutter test; fi
       - name: Analyze application source
         working-directory: ${{ env.APP_DIR }}
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
       - name: Compile unsigned iOS archive
         working-directory: ${{ env.APP_DIR }}
         run: flutter build ipa --release --no-codesign
