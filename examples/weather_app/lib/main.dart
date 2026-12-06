@@ -543,7 +543,13 @@ class _SectionTitle extends StatelessWidget {
       children: [
         Icon(icon),
         const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Expanded(
+          child: Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
       ],
     );
   }

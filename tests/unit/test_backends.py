@@ -158,6 +158,28 @@ async def test_download_artifact_retries_transient_timeout(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_completed_failed_run_is_not_success(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_OWNER", "o")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "r")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/actions/runs/43"):
+            return httpx.Response(200, json={"status": "completed", "conclusion": "failure"})
+        return httpx.Response(404)
+
+    backend = GitHubActionsBackend(client=_client(handler))
+    info = await backend.get_build_status("43")
+    assert info.status == "failure"
+    assert info.conclusion == "failure"
+    assert info.artifact_urls == []
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
 async def test_selects_requested_artifact_type(monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "t")
     monkeypatch.setenv("GITHUB_OWNER", "o")

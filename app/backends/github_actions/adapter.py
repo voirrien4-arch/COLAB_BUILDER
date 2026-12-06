@@ -160,6 +160,10 @@ class GitHubActionsBackend(BuildBackend):
         conclusion = CONCLUSION_MAP.get(data.get("conclusion") or "")
         if status == "success" and conclusion is None:
             conclusion = "success"
+        # GitHub reports `status=completed` for failed runs too; the conclusion
+        # is the authoritative terminal state and must not be read as success.
+        if status == "success" and conclusion in {"failure", "cancelled"}:
+            status = conclusion
         artifacts: list[str] = []
         if status == "success":
             art = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}/artifacts")
