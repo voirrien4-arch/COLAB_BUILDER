@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -73,9 +74,10 @@ def main() -> None:
     pubspec = pubspec_path.read_text(encoding="utf-8")
 
     if not (app_dir / args.platform).is_dir():
+        flutter_exe = "flutter.bat" if os.name == "nt" else "flutter"
         subprocess.run(
             [
-                "flutter",
+                flutter_exe,
                 "create",
                 "--project-name",
                 args.project_name,
