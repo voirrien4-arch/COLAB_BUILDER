@@ -141,9 +141,7 @@ class Orchestrator:
             # Artifact URLs are temporary and downloads can hit transient
             # network failures; mark these retryable instead of losing a
             # successful compilation.
-            await self._fail(
-                session, record.build_id, exc.code, exc.message, retryable=True
-            )
+            await self._fail(session, record.build_id, exc.code, exc.message, retryable=True)
             return
         if data:
             data, delivered_extension = prepare_artifact(data, command.extension)
