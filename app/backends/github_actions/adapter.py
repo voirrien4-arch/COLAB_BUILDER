@@ -193,7 +193,7 @@ class GitHubActionsBackend(BuildBackend):
         _, _owner, _repo, _ = self._require_config()
         client = await self._http()
         error = "unknown download error"
-        for attempt in range(3):
+        for attempt in range(6):
             try:
                 # GitHub's API URL redirects to a temporary signed storage URL.
                 resp = await client.get(artifact_url, follow_redirects=True)
@@ -204,8 +204,8 @@ class GitHubActionsBackend(BuildBackend):
                     break
             except (httpx.TimeoutException, httpx.NetworkError) as exc:
                 error = type(exc).__name__
-            if attempt < 2:
-                await asyncio.sleep(0.25 * (2**attempt))
+            if attempt < 5:
+                await asyncio.sleep(min(0.5 * (2**attempt), 8.0))
         raise BuildFailedError(f"Artifact download failed after retries: {error}")
 
     async def get_logs(self, run_id: str) -> str:

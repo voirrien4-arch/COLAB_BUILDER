@@ -56,7 +56,13 @@ class Orchestrator:
                 )
                 await self._poll(session, record, command, backend, submission.run_id)
             except BuilderError as exc:
-                await self._fail(session, build_id, exc.code, exc.message, retryable=False)
+                await self._fail(
+                    session,
+                    build_id,
+                    exc.code,
+                    exc.message,
+                    retryable=isinstance(exc, BackendUnavailableError),
+                )
             except Exception as exc:
                 log.exception("unexpected orchestrator error", extra={"build_id": build_id})
                 sig = classify_error(str(exc)) or unknown_error(str(exc))
@@ -129,7 +135,16 @@ class Orchestrator:
                 "Build succeeded but produced no downloadable artifact",
             )
             return
-        data = await backend.download_artifact(artifact_urls[0])
+        try:
+            data = await backend.download_artifact(artifact_urls[0])
+        except BuilderError as exc:
+            # Artifact URLs are temporary and downloads can hit transient
+            # network failures; mark these retryable instead of losing a
+            # successful compilation.
+            await self._fail(
+                session, record.build_id, exc.code, exc.message, retryable=True
+            )
+            return
         if data:
             data, delivered_extension = prepare_artifact(data, command.extension)
         if not data or len(data) < 16:
