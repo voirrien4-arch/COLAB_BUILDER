@@ -79,7 +79,7 @@ SIGNATURES: list[ErrorSignature] = [
             r"Dart compiler",
             r"Compilation failed for testPath",
             r"already declared in this scope",
-            r"\d+ issues? found",
+            r"error •",
         ),
         ("Dart compilation or analyzer error in the application source",),
         ("Fix the reported Dart error; run flutter analyze locally on the same SDK",),
@@ -99,6 +99,14 @@ SIGNATURES: list[ErrorSignature] = [
         (r"provisioning profile", r"code signing", r"No signing certificate", r"Command CodeSign"),
         ("Missing/invalid Apple distribution certificate or profile",),
         ("Store certificate + profile in GitHub secrets; build only on macOS",),
+    ),
+    ErrorSignature(
+        "WINDOWS_MSI_FAILED",
+        "error",
+        "windows",
+        (r"LGHT\d+", r"ICE80", r"WiX (heat|linking|product|component)", r"MSI validation"),
+        ("WiX/MSI packaging or silent install validation failed",),
+        ("Inspect the installer log; keep x64 components in ProgramFiles64Folder",),
     ),
     ErrorSignature(
         "WINDOWS_MSVC_MISSING",
