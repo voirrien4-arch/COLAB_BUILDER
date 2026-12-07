@@ -72,6 +72,9 @@ jobs:
           $installer = New-Item -ItemType Directory -Force "$env:APP_DIR\build\windows\installer"
           & "$wix\heat.exe" dir "$release" -cg WeatherAppComponents -gg -scom -sreg -sfrag -srd -dr INSTALLFOLDER -out "$installer\Components.wxs"
           if ($LASTEXITCODE -ne 0) { throw "WiX heat failed: $LASTEXITCODE" }
+          $componentsWxs = Get-Content "$installer\Components.wxs" -Raw
+          $componentsWxs = $componentsWxs.Replace('SourceDir\', "$($release.Path + '\')")
+          Set-Content -Path "$installer\Components.wxs" -Value $componentsWxs -Encoding UTF8
           & "$wix\candle.exe" -arch x64 -out "$installer\Product.wixobj" "templates\windows_installer\Product.wxs"
           if ($LASTEXITCODE -ne 0) { throw "WiX product compilation failed: $LASTEXITCODE" }
           & "$wix\candle.exe" -arch x64 -out "$installer\Components.wixobj" "$installer\Components.wxs"
