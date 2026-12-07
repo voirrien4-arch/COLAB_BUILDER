@@ -7,7 +7,7 @@
     Version="1.0.0"
     Manufacturer="COLAB_BUILDER"
     UpgradeCode="7F2D44E4-03B4-4A7E-96AD-74E9A4E0D001">
-    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" />
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="Une version plus recente est deja installee." />
     <MediaTemplate EmbedCab="yes" />
 

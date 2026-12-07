@@ -83,8 +83,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
           & msiexec.exe /i "$installer\weather_app.msi" /qn /norestart /L*v "$installer\install.log"
           if ($LASTEXITCODE -ne 0) { throw "MSI validation install failed: $LASTEXITCODE" }
-          $installedExe = Join-Path $env:ProgramFiles "COLAB Weather\$env:PROJECT_NAME.exe"
-          if (-not (Test-Path $installedExe)) { throw "Installed executable missing: $installedExe" }
+          $candidates = @(
+            Join-Path $env:ProgramFiles "COLAB Weather\$env:PROJECT_NAME.exe",
+            Join-Path "${env:ProgramFiles(x86)}" "COLAB Weather\$env:PROJECT_NAME.exe"
+          )
+          $installedExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $installedExe) {
+            Get-ChildItem $env:ProgramFiles, "${env:ProgramFiles(x86)}" -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like '*COLAB*' -or $_.Name -like '*weather*' } |
+              Out-String | Write-Host
+            throw "Installed executable missing; checked: $($candidates -join ', ')"
+          }
           & msiexec.exe /x "$installer\weather_app.msi" /qn /norestart
           if ($LASTEXITCODE -ne 0) { throw "MSI validation uninstall failed: $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
