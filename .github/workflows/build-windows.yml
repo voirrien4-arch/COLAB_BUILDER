@@ -22,6 +22,9 @@ on:
       project_name:
         default: generated_app
         type: string
+      build_msi:
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -62,6 +65,7 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: flutter build windows --release
       - name: Build and validate MSI installer
+        if: inputs.build_msi
         shell: pwsh
         env:
           PROJECT_NAME: ${{ inputs.project_name }}
@@ -81,7 +85,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX component compilation failed: $LASTEXITCODE" }
           & "$wix\light.exe" -out "$installer\weather_app.msi" "$installer\Product.wixobj" "$installer\Components.wixobj"
           if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
-          $adminDir = Join-Path "$env:APP_DIR\build\windows" "admin-install"
+          $adminDir = Join-Path $env:GITHUB_WORKSPACE "msi-admin-install"
           & msiexec.exe /a "$installer\weather_app.msi" /qn TARGETDIR="$adminDir" /L*v "$installer\admin-install.log"
           if ($LASTEXITCODE -ne 0) { throw "MSI administrative install failed: $LASTEXITCODE" }
           $payloadExe = Get-ChildItem -Path $adminDir -Recurse -Filter "$env:PROJECT_NAME.exe" -ErrorAction SilentlyContinue |
@@ -103,6 +107,7 @@ jobs:
           path: ${{ env.APP_DIR }}/build/windows/x64/runner/Release/
           retention-days: 7
       - uses: actions/upload-artifact@v4
+        if: inputs.build_msi
         with:
           name: application-msi
           path: ${{ env.APP_DIR }}/build/windows/installer/weather_app.msi

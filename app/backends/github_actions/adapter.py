@@ -109,6 +109,7 @@ class GitHubActionsBackend(BuildBackend):
                 "source_ref": source.ref,
                 "source_subdirectory": source.subdirectory,
                 "project_name": source.project_name,
+                "build_msi": command.extension == "msi",
             },
         }
         resp = await client.post(
