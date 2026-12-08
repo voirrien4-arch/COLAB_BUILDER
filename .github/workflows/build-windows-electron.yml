@@ -32,11 +32,11 @@ jobs:
     timeout-minutes: 60
     env:
       APP_DIR: _source/${{ inputs.source_subdirectory }}
-      # The hosted Windows image ships npm with a cache path (C:\npm\cache) that
-      # does not exist; point npm at a writable cache to avoid its crash handler.
-      npm_config_cache: ${{ runner.temp }}/npm-cache
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare npm cache directory
+        shell: bash
+        run: mkdir -p /c/npm/cache
       - name: Check out application source
         uses: actions/checkout@v4
         with:
