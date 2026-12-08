@@ -86,10 +86,10 @@ jobs:
           & "$wix\light.exe" -out "$installer\weather_app.msi" "$installer\Product.wixobj" "$installer\Components.wixobj"
           if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
           choco install lessmsi --no-progress -y
-          $extractDir = Join-Path $env:GITHUB_WORKSPACE "msi-extract"
           $lessmsi = Join-Path $env:ChocolateyInstall "bin\lessmsi.exe"
           if (-not (Test-Path $lessmsi)) { $lessmsi = "lessmsi" }
-          & $lessmsi x "$installer\weather_app.msi" "$extractDir"
+          & $lessmsi x "$installer\weather_app.msi"
+          $extractDir = Join-Path $env:GITHUB_WORKSPACE "weather_app"
           if ($LASTEXITCODE -ne 0) { throw "MSI extraction with lessmsi failed: $LASTEXITCODE" }
           $payloadExe = Get-ChildItem -Path $extractDir -Recurse -Filter "$env:PROJECT_NAME.exe" -ErrorAction SilentlyContinue |
             Select-Object -First 1
