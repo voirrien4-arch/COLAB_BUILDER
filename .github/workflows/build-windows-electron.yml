@@ -48,9 +48,11 @@ jobs:
           cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
       - name: Install dependencies
         working-directory: ${{ env.APP_DIR }}
-        run: npm ci
+        shell: bash
+        run: npm ci --no-audit --no-fund
       - name: Build web bundle and package Windows EXE (Electron portable)
         working-directory: ${{ env.APP_DIR }}
+        shell: bash
         run: npm run dist:win
       - name: List packaged artifacts
         working-directory: ${{ env.APP_DIR }}
