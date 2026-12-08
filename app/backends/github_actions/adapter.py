@@ -203,7 +203,10 @@ class GitHubActionsBackend(BuildBackend):
                 error = f"HTTP {resp.status_code}"
                 if resp.status_code not in {429, 500, 502, 503, 504}:
                     break
-            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                # TransportError covers NetworkError (connect/read/write) and
+                # ProtocolError such as RemoteProtocolError ("Server disconnected
+                # without sending a response"); both are transient here.
                 error = type(exc).__name__
             if attempt < 5:
                 await asyncio.sleep(min(0.5 * (2**attempt), 8.0))
