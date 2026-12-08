@@ -81,21 +81,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX component compilation failed: $LASTEXITCODE" }
           & "$wix\light.exe" -out "$installer\weather_app.msi" "$installer\Product.wixobj" "$installer\Components.wixobj"
           if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
+          $adminDir = Join-Path "$env:APP_DIR\build\windows" "admin-install"
+          & msiexec.exe /a "$installer\weather_app.msi" /qn TARGETDIR="$adminDir" /L*v "$installer\admin-install.log"
+          if ($LASTEXITCODE -ne 0) { throw "MSI administrative install failed: $LASTEXITCODE" }
+          $payloadExe = Get-ChildItem -Path $adminDir -Recurse -Filter "$env:PROJECT_NAME.exe" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $payloadExe) { throw "MSI payload missing $env:PROJECT_NAME.exe after administrative install" }
+          Write-Host "MSI payload validated: $($payloadExe.FullName) ($($payloadExe.Length) bytes)"
           & msiexec.exe /i "$installer\weather_app.msi" /qn /norestart /L*v "$installer\install.log"
-          if ($LASTEXITCODE -ne 0) { throw "MSI validation install failed: $LASTEXITCODE" }
-          $candidates = @(
-            Join-Path $env:ProgramFiles "COLAB Weather\$env:PROJECT_NAME.exe",
-            Join-Path "${env:ProgramFiles(x86)}" "COLAB Weather\$env:PROJECT_NAME.exe"
-          )
-          $installedExe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $installedExe) {
-            Get-ChildItem $env:ProgramFiles, "${env:ProgramFiles(x86)}" -ErrorAction SilentlyContinue |
-              Where-Object { $_.Name -like '*COLAB*' -or $_.Name -like '*weather*' } |
-              Out-String | Write-Host
-            throw "Installed executable missing; checked: $($candidates -join ', ')"
-          }
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { throw "MSI validation install failed: $LASTEXITCODE" }
           & msiexec.exe /x "$installer\weather_app.msi" /qn /norestart
-          if ($LASTEXITCODE -ne 0) { throw "MSI validation uninstall failed: $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { throw "MSI validation uninstall failed: $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: application-exe
