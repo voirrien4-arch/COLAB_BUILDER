@@ -85,12 +85,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX component compilation failed: $LASTEXITCODE" }
           & "$wix\light.exe" -out "$installer\weather_app.msi" "$installer\Product.wixobj" "$installer\Components.wixobj"
           if ($LASTEXITCODE -ne 0) { throw "WiX linking failed: $LASTEXITCODE" }
-          $adminDir = Join-Path $env:GITHUB_WORKSPACE "msi-admin-install"
-          & msiexec.exe /a "$installer\weather_app.msi" /qn TARGETDIR="$adminDir" /L*v "$installer\admin-install.log"
-          if ($LASTEXITCODE -ne 0) { throw "MSI administrative install failed: $LASTEXITCODE" }
-          $payloadExe = Get-ChildItem -Path $adminDir -Recurse -Filter "$env:PROJECT_NAME.exe" -ErrorAction SilentlyContinue |
+          choco install lessmsi --no-progress -y
+          $extractDir = Join-Path $env:GITHUB_WORKSPACE "msi-extract"
+          $lessmsi = Join-Path $env:ChocolateyInstall "bin\lessmsi.exe"
+          if (-not (Test-Path $lessmsi)) { $lessmsi = "lessmsi" }
+          & $lessmsi x "$installer\weather_app.msi" "$extractDir"
+          if ($LASTEXITCODE -ne 0) { throw "MSI extraction with lessmsi failed: $LASTEXITCODE" }
+          $payloadExe = Get-ChildItem -Path $extractDir -Recurse -Filter "$env:PROJECT_NAME.exe" -ErrorAction SilentlyContinue |
             Select-Object -First 1
-          if (-not $payloadExe) { throw "MSI payload missing $env:PROJECT_NAME.exe after administrative install" }
+          if (-not $payloadExe) { throw "MSI payload missing $env:PROJECT_NAME.exe after extraction" }
           Write-Host "MSI payload validated: $($payloadExe.FullName) ($($payloadExe.Length) bytes)"
           & msiexec.exe /i "$installer\weather_app.msi" /qn /norestart /L*v "$installer\install.log"
           if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { throw "MSI validation install failed: $LASTEXITCODE" }
