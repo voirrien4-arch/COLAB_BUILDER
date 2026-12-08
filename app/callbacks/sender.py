@@ -28,7 +28,14 @@ async def deliver_callback(
     SSRF-guarded: URL scheme/host validation happens before any request.
     """
     settings = get_settings()
-    if not is_safe_external_url(callback_url, allowed_hosts=settings.allowed_callback_hosts):
+    # Loopback/private callback targets are only reachable in local development;
+    # production keeps the strict SSRF block on private addresses.
+    allow_private = settings.APP_ENV == "development"
+    if not is_safe_external_url(
+        callback_url,
+        allowed_hosts=settings.allowed_callback_hosts,
+        allow_private=allow_private,
+    ):
         log.warning("callback URL rejected by SSRF guard", extra={"path": callback_url})
         return False
     max_attempts = max_attempts or settings.CALLBACK_MAX_ATTEMPTS
