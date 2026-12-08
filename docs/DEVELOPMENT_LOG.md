@@ -131,3 +131,23 @@ Quality on commit `d001955`: Ruff clean (71 files), Mypy clean (53 files), pytes
 Semgrep 0 findings, Bandit 2 known LOW (`B404`/`B603` in `scripts/prepare_flutter_source.py`,
 fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066643`,
 `47955970586`, `48100750045`, `48108389754` all success).
+
+## 2026-12-08 — ColabAI PC (EXE Electron) depuis une archive ZIP locale
+
+- The user's local archive `colabAI, version pc.zip` (Vite + React + TS frontend,
+  Node/TS backend) was ingested into `examples/colabai_pc/` and pushed so the
+  GitHub runner can check it out; no secrets were present in the archive.
+- New workflow `.github/workflows/build-windows-electron.yml` (windows-latest):
+  `npm ci --ignore-scripts` → `npm run dist:win` (vite build with `--base=./` +
+  electron-builder `--win portable`) → single portable EXE uploaded as `application-exe`.
+- Backend routes `targets=["windows"]` + `framework="electron"` to that workflow via
+  `GITHUB_WORKFLOW_WINDOWS_ELECTRON`; the `build_msi` input is only sent to the Flutter
+  Windows workflow (422 otherwise).
+- Root cause of the repeated `npm ci` crashes ("Exit handler never called"): the
+  project's lockfile resolved tarballs to an internal mirror (`npm.mirrors.msh.team`)
+  unreachable from runners; 226 URLs rewritten to `registry.npmjs.org`, verified with a
+  clean local `npm ci` (937 packages).
+- Result: build `build_39d3c6fb9d7d48341b2874a1`, run `48174124387` success,
+  `ColabAI-1.0.0.exe` 80,535,355 bytes, SHA-256
+  `27de6f3b25e04f10eb7b278a453be07e43912b37356c6472c12d6f0212cb050a`, valid PE (`MZ`),
+  `build.completed` callback delivered; EXE copied to the user's Desktop for testing.
