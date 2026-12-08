@@ -87,3 +87,47 @@
 - Final local validation: 65 passed, 0 failed, 0 skipped. Ruff clean (68 files), Mypy clean
   (52 files), Bandit 0 findings (2449 LOC), Semgrep 0 findings (297 rules/52 targets), CodeQL
   0 findings. No rules were disabled or findings suppressed.
+
+## 2026-12-08 — Final end-to-end validation of the real weather app (all platforms)
+
+The real Flutter weather app (`examples/weather_app`, Open-Meteo API, city search,
+geolocation, hourly + 7-day forecasts) was submitted through `POST /api/v1/builds`
+exactly like an external client would (envelope + `idempotency_key`, `X-API-Key`,
+`source_code_reference` → this repository, `metadata.source_subdirectory=examples/weather_app`).
+
+Verified deliverables (each re-downloaded through the API and SHA-256 checked):
+- Web ZIP `build_f3a214e247e20121c759e552` (run `47649612689`, success): 14,168,224 bytes,
+  SHA-256 `0bedaffa30e5022eba95e1240f8716077e6dd7dd678b1244ef92aa806a9b2d2d`;
+  served locally at `http://127.0.0.1:8080/` (HTTP 200, `main.dart.js` 2,613,638 bytes,
+  live Open-Meteo request observed: `temperature_2m=27.7`).
+- Android APK `build_b51ccd23d1d42283cff15561`: 49,463,425 bytes,
+  SHA-256 `8dc14f3380b3e27f4459284f0f4acc6badc9e63718988d2d1f8933d8663a2fa9`
+  (`AndroidManifest.xml`, `classes.dex`, native libs present).
+- Android AAB `build_04ca59fb00ec9e06c60001e6`: 49,409,083 bytes,
+  SHA-256 `3446d837cbe989d9be16f8a86fa76f4012bb6ed59d3a033afe694f020917634f`
+  (valid bundle, `BundleConfig` present).
+- Windows EXE `build_e1b6ad36bec783a5dbee389c` (run `47956120011`, success): 90,624 bytes,
+  SHA-256 `5a32262331fb749ac36cbf5eeef6538b48bcee0f2ac8ba1fc6388ce2672bb741`, PE magic `MZ`.
+- Windows MSI `build_8225ee6547e6ea2ac4f683e4` (run `48109632890`, success): 11,804,672 bytes,
+  SHA-256 `47eadaa54579c3634748b003853bc1787176d64bed6684de214942b022d0c9c8`, OLE compound
+  magic `D0CF11E0`; WiX payload contains `weather_app.exe` (verified by extracting the MSI
+  with lessmsi on the runner) and silent install/uninstall exit codes are validated.
+- iOS (unsigned, proven): build `build_83cc9e6b773db3938c26f00a`, macOS run `47915118916`
+  produced `Runner.xcarchive` (Mach-O binary present, 157.7 MB); the API marked the `ipa`
+  request `ARTIFACT_INVALID` instead of relabeling the archive. Signed IPA remains blocked
+  on Apple credentials (certificate P12, password, provisioning profile, Team ID).
+
+Fixes applied during this validation round (each with local checks green):
+- Windows workflow: MSI is only built for `msi` requests (`build_msi` input); MSI payload
+  validation now extracts with `lessmsi` (its second CLI arg is a file filter, not a target
+  dir) and the real `msiexec /i` + `/x` cycle validates exit codes.
+- Artifact download retries now cover `httpx.RemoteProtocolError` ("Server disconnected
+  without sending a response") via `httpx.TransportError`; such failures are classified
+  `NETWORK_TRANSIENT` with `retryable=true`.
+- Callback SSRF guard still blocks private/loopback URLs in production, but allows them when
+  `APP_ENV=development` so local end-to-end callbacks can be tested.
+
+Quality on commit `d001955`: Ruff clean (71 files), Mypy clean (53 files), pytest 79 passed,
+Semgrep 0 findings, Bandit 2 known LOW (`B404`/`B603` in `scripts/prepare_flutter_source.py`,
+fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066643`,
+`47955970586`, `48100750045`, `48108389754` all success).

@@ -8,12 +8,14 @@ callback to the originating source.
 Target artifact formats: **APK / AAB** (Android, ubuntu runners), **EXE / MSI** (Windows,
 windows runners), **IPA** (iOS, macOS runners only), **Web bundles / PWA** (ubuntu).
 
-The reusable Flutter sample workflows have been executed remotely and produce:
-- Android: a directly downloadable APK;
-- Web: a ZIP containing `index.html`, JavaScript and web assets;
-- Windows: a ZIP containing the PE executable and its required runtime/DLLs;
-- iOS: an **unsigned Xcode archive**, not an IPA. Signed IPA export requires Apple
-  credentials and a configured export step. AAB and MSI have not been remotely validated.
+The real Flutter weather app in `examples/weather_app` has been built remotely end to
+end through the API and produces verified, directly downloadable artifacts:
+- Web: a ZIP containing `index.html`, `main.dart.js` and the service worker;
+- Android: a directly downloadable **APK** and **AAB**;
+- Windows: a directly downloadable **EXE** (PE32+ `MZ`) and **MSI** (WiX, payload and
+  silent install/uninstall validated on the runner);
+- iOS: an **unsigned Xcode archive**, not an IPA. The API correctly rejects relabeling it
+  as IPA; a signed IPA requires Apple credentials and a configured export step.
 
 > GitHub artifact URLs expire. This platform always re-uploads artifacts to its own
 > storage (`local` or S3-compatible) and only ever returns its own URLs. Single native
@@ -208,7 +210,7 @@ Or `make quality`. Reports land in `reports/`.
 ## Testing
 
 ```bash
-python -m pytest -q        # 65 tests: unit + integration + security
+python -m pytest -q        # 79 tests: unit + integration + security
 ```
 
 External services (GitHub API, Mem0) are mocked with `httpx.MockTransport`; no real
@@ -228,5 +230,6 @@ Stable codes include `VALIDATION_ERROR`, `AUTHENTICATION_ERROR`, `UNSUPPORTED_TA
 - `BACKEND_UNAVAILABLE` → set `GITHUB_TOKEN/GITHUB_OWNER/GITHUB_REPOSITORY`.
 - `MEMORY_PROVIDER=disabled` is the default; memory endpoints return empty results.
 - Callbacks failing → check `CALLBACK_SECRET`, URL allowlist (`ALLOWED_CALLBACK_HOSTS`)
-  and that the URL is not a private IP (SSRF guard).
+  and the SSRF guard. Private/loopback callback URLs are rejected in production but
+  allowed when `APP_ENV=development` (local end-to-end testing).
 - See [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) for decisions and known limits.
