@@ -102,7 +102,7 @@ class GitHubActionsBackend(BuildBackend):
         workflow = self._workflow_for(command)
         source = resolve_source_inputs(command, f"{owner}/{repo}")
         client = await self._http()
-        inputs = {
+        inputs: dict[str, object] = {
             "build_id": build_id,
             "command_json": command.normalized_json(),
             "source_repository": source.repository,
