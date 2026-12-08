@@ -50,7 +50,10 @@ jobs:
       - name: Install dependencies
         working-directory: ${{ env.APP_DIR }}
         shell: bash
-        run: npm ci --no-audit --no-fund
+        # --ignore-scripts: electron's postinstall download crashes npm 10 on
+        # Windows runners ("Exit handler never called"); electron-builder fetches
+        # the Electron runtime itself during packaging.
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build web bundle and package Windows EXE (Electron portable)
         working-directory: ${{ env.APP_DIR }}
         shell: bash
