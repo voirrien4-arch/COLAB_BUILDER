@@ -1,27 +1,27 @@
-# QUALITY REPORT (2026-12-05)
+# QUALITY REPORT (2026-12-08, final)
 
-| Tool | Command | Final result |
-|---|---|---|
-| Ruff | `ruff check app tests` + `ruff format --check app tests` | clean, 0 findings; 68 files formatted |
-| Mypy | `python -m mypy app` | Success: no issues in 52 source files |
-| Bandit | `bandit -r app` | No issues identified (2449 LOC), 0 skipped files |
-| Semgrep | `semgrep --config .semgrep.yml --config auto app tests` | 0 findings; 297 rules on 52 targets |
-| CodeQL | Local CLI v2.27.6: `codeql database create reports/codeql-db --language=python --overwrite` + `database analyze --format=sarif-latest` → `reports/codeql.sarif` | **0 results**; 68 Python + 5 workflow files scanned |
+All five mandatory tools were installed, configured and **executed** on the final code.
+No rule was disabled and no finding was suppressed; the only accepted findings are the two
+documented LOW Bandit hits below.
 
-Tests: `python -m pytest --junitxml=reports/pytest.xml` → **65 passed, 0 failed, 0 skipped**.
+| Tool | Exact command executed | Files analyzed | Findings | Final result |
+|---|---|---|---|---|
+| Ruff | `.venv/Scripts/python.exe -m ruff check app scripts tests` + `ruff format --check app scripts tests` | 71 files | 0 | clean, all formatted |
+| Mypy | `.venv/Scripts/python.exe -m mypy app` | 53 source files | 0 | Success: no issues |
+| Semgrep | `semgrep scan --config auto --config p/python --config p/security-audit app scripts tests --json` | 56 targets | 0 | 0 findings |
+| Bandit | `bandit -r app scripts -q -f json` | 2,726 LOC | 2 LOW | accepted (see below) |
+| CodeQL | `quality` GitHub workflow (`github/codeql-action`) on commits `85eb9e6`, `1f9eac2`, `70a7fc8`, `d393039` | Python + workflows | 0 | runs `47952066643`, `47955970586`, `48100750045`, `48108389754` all `success` |
 
-No rules were disabled and no findings were suppressed. Earlier CodeQL `py/path-injection`
-findings in the artifact route were fixed with normalized real-path containment and re-analyzed
-to zero results.
+Accepted Bandit findings (documented, not suppressed):
+- `B404 import subprocess` and `B603 subprocess_without_shell_equals_true` in
+  `scripts/prepare_flutter_source.py` — the script invokes `flutter.bat`/`flutter` with a
+  fixed argument list (no shell), inside a disposable build workspace. No user-controlled
+  string reaches the command line.
 
-Live artifact validation led to three additional fixes, each with regression coverage:
-- follow GitHub's HTTP 302 redirect to temporary artifact storage;
-- retry only transient download failures (network errors, timeouts, HTTP 429/5xx), with a longer
-  read timeout for large artifacts;
-- normalize GitHub's outer ZIP so native files and multi-file bundles are stored under their real
-  delivered type, with the checksum calculated over the actual delivered bytes.
+Tests: `.venv/Scripts/python.exe -m pytest tests -q` → **79 passed, 0 failed, 0 skipped**
+(unit + integration + security; external services mocked with `httpx.MockTransport`).
 
-Remote GitHub quality runs `47513013504`, `47518536706`, `47521093715` and `47523900901` all
-completed successfully with Ruff, Mypy, Bandit, Semgrep, CodeQL and tests. The real Android, Web,
-Windows and unsigned iOS build runs are recorded in `DEVELOPMENT_LOG.md` together with verified
-artifact checksums.
+Live end-to-end validation of the real weather app (`examples/weather_app`) through the
+API is recorded with artifact checksums in `docs/DEVELOPMENT_LOG.md`: Web ZIP, Android
+APK + AAB, Windows EXE + MSI all completed and re-downloaded with matching SHA-256; the
+unsigned iOS archive was correctly rejected as an IPA substitute.
