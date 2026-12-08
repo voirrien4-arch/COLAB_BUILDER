@@ -1,0 +1,24 @@
+# ColabIA — ignore racine (additif ronde 1, complète backend/.gitignore et fontend/.gitignore)
+# Dépendances
+node_modules/
+
+# Secrets et variables d'environnement locaux (ne jamais commiter de clés Supabase / IA / Daytona)
+.env
+.env.*
+!.env.example
+*.local
+
+# Builds et sorties
+dist/
+dist-ssr/
+build/
+*.log
+
+# Métadonnées et répertoires d'outillage d'agents (résidents locaux, hors dépôt)
+.DS_Store
+.agents/
+.claude/
+.codex/
+tools/
+reports/logs/
+reports/tools/

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FF6B00" />
+    <!-- Additif sécurité Ronde 2b (R2-D) : en-têtes défensifs sur le document statique.
+         Compatibles Vite dev (ws:, http://localhost) ; en production, restreindre
+         `connect-src` au seul origine VITE_API_URL, retirer `'unsafe-eval'` et,
+         après vérification des styles injectés par les composants, alléger `'unsafe-inline'`.
+         Correction B2 (phase 10) : la feuille Google Fonts de `src/index.css:1` est
+         autorisée via `style-src https://fonts.googleapis.com` et ses fichiers de
+         police via `font-src https://fonts.gstatic.com` ; `script-src` n'est pas
+         assoupli (reste `'self' 'unsafe-inline' 'unsafe-eval`, nécessaire à Vite dev).
+         Hors ligne, la pile de repli système (`index.css` : -apple-system, sans-serif,
+         ui-monospace, monospace) garantit la lisibilité.
+         Aucune métadonnée existante n'a été retirée. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' http: https: ws: wss:; frame-src 'self' http: https:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="description" content="ColabAI — assistant IA par Digital LAB GN. Écrivez, codez, cherchez et construisez des projets complets, pensé d'abord pour le téléphone." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ColabAI — par Digital LAB GN</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

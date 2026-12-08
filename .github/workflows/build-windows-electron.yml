@@ -1,0 +1,63 @@
+name: build-windows-electron
+run-name: build-${{ inputs.build_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        required: true
+        type: string
+      command_json:
+        required: true
+        type: string
+      source_repository:
+        required: true
+        type: string
+      source_ref:
+        default: main
+        type: string
+      source_subdirectory:
+        default: .
+        type: string
+      project_name:
+        default: generated_app
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows-electron:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      APP_DIR: _source/${{ inputs.source_subdirectory }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out application source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.BUILDER_GITHUB_TOKEN }}
+          path: _source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+      - name: Install dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: npm ci
+      - name: Build web bundle and package Windows EXE (Electron portable)
+        working-directory: ${{ env.APP_DIR }}
+        run: npm run dist:win
+      - name: List packaged artifacts
+        working-directory: ${{ env.APP_DIR }}
+        shell: pwsh
+        run: Get-ChildItem -Path release -Recurse -File | Select-Object FullName, Length | Out-String | Write-Host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-exe
+          path: ${{ env.APP_DIR }}/release/*.exe
+          retention-days: 7

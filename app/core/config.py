@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     GITHUB_REPOSITORY: str = ""
     GITHUB_WORKFLOW_ANDROID: str = "build-android.yml"
     GITHUB_WORKFLOW_WINDOWS: str = "build-windows.yml"
+    GITHUB_WORKFLOW_WINDOWS_ELECTRON: str = "build-windows-electron.yml"
     GITHUB_WORKFLOW_IOS: str = "build-ios.yml"
     GITHUB_WORKFLOW_WEB: str = "build-web.yml"
     GITHUB_API_BASE: str = "https://api.github.com"

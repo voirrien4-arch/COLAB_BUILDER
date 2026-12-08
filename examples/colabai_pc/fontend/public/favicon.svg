@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ColabAI — favicon">
+  <rect width="64" height="64" rx="14" fill="#FF6B00"/>
+  <path d="M32 13l4.4 11.8L48 29.2l-11.6 4.4L32 45.4l-4.4-11.8L16 29.2l11.6-4.4z" fill="#FFFFFF"/>
+  <circle cx="47.5" cy="45.5" r="3.6" fill="#FFFFFF" opacity="0.9"/>
+</svg>

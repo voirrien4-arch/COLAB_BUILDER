@@ -93,6 +93,8 @@ class GitHubActionsBackend(BuildBackend):
         s = self._settings()
         target = command.targets[0] if command.targets else "android"
         attr = WORKFLOW_FOR_TARGET.get(target, "GITHUB_WORKFLOW_ANDROID")
+        if target == "windows" and command.framework == "electron":
+            attr = "GITHUB_WORKFLOW_WINDOWS_ELECTRON"
         return getattr(s, attr)
 
     async def submit_build(self, command: BuildCommandV1, build_id: str) -> BuildSubmission:
