@@ -102,18 +102,17 @@ class GitHubActionsBackend(BuildBackend):
         workflow = self._workflow_for(command)
         source = resolve_source_inputs(command, f"{owner}/{repo}")
         client = await self._http()
-        payload = {
-            "ref": "main",
-            "inputs": {
-                "build_id": build_id,
-                "command_json": command.normalized_json(),
-                "source_repository": source.repository,
-                "source_ref": source.ref,
-                "source_subdirectory": source.subdirectory,
-                "project_name": source.project_name,
-                "build_msi": command.extension == "msi",
-            },
+        inputs = {
+            "build_id": build_id,
+            "command_json": command.normalized_json(),
+            "source_repository": source.repository,
+            "source_ref": source.ref,
+            "source_subdirectory": source.subdirectory,
+            "project_name": source.project_name,
         }
+        if workflow == self._settings().GITHUB_WORKFLOW_WINDOWS:
+            inputs["build_msi"] = command.extension == "msi"
+        payload = {"ref": "main", "inputs": inputs}
         resp = await client.post(
             f"/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", json=payload
         )
