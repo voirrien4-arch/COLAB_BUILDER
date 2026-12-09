@@ -171,4 +171,8 @@ def get_storage() -> ArtifactStorage:
     settings = get_settings()
     if settings.STORAGE_PROVIDER == "s3":
         return S3ArtifactStorage()
+    if settings.STORAGE_PROVIDER == "b2":
+        from app.storage.b2 import B2ArtifactStorage
+
+        return B2ArtifactStorage()
     return LocalArtifactStorage()

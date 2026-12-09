@@ -12,7 +12,7 @@ from app.agents.service import agent_service_from_env
 from app.api.exception_handlers import register_exception_handlers
 from app.api.middleware.ratelimit import RateLimitMiddleware
 from app.api.middleware.request_size import RequestSizeLimitMiddleware
-from app.api.routes import agent, builds, memory, system
+from app.api.routes import agent, artifacts, builds, memory, system
 from app.core.config import get_settings
 from app.core.exceptions import BuilderError
 from app.core.logging import configure_logging
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(builds.router, prefix=prefix)
     app.include_router(agent.router, prefix=prefix)
     app.include_router(memory.router, prefix=prefix)
+    app.include_router(artifacts.router, prefix=prefix)
     app.include_router(system.router, prefix=prefix)
     return app
 

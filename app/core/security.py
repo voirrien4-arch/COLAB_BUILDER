@@ -31,6 +31,18 @@ def verify_agent_api_key(provided: str | None, settings: Settings | None = None)
     return provided
 
 
+def owner_for_api_key(provided: str, settings: Settings | None = None) -> str | None:
+    """Return the owner bound to an API key when API_KEY_OWNERS is configured.
+
+    None means single-tenant mode (no per-owner isolation enforced).
+    """
+    settings = settings or get_settings()
+    mapping = settings.api_key_owners
+    if mapping is None:
+        return None
+    return mapping.get(provided)
+
+
 def is_safe_external_url(
     url: str, *, allowed_hosts: set[str] | None, allow_private: bool = False
 ) -> bool:

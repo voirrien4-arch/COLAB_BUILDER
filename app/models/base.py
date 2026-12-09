@@ -44,6 +44,9 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 async def init_db() -> None:
+    # Importing every model module registers its tables on the shared metadata;
+    # create_all only adds missing tables and never drops existing data.
+    import app.models.artifact  # noqa: F401
     from app.models.build import Base
 
     engine = get_engine()

@@ -64,14 +64,31 @@ class Settings(BaseSettings):
     MEM0_BASE_URL: str = "https://api.mem0.ai"
 
     # Storage
-    STORAGE_PROVIDER: str = "local"  # local | s3
+    STORAGE_PROVIDER: str = "local"  # local | s3 | b2
     STORAGE_DIR: str = "./artifacts"
     STORAGE_BUCKET: str = ""
     STORAGE_ENDPOINT: str = ""
+    STORAGE_REGION: str = "us-east-1"
     STORAGE_ACCESS_KEY: str = ""
     STORAGE_SECRET_KEY: str = ""
+    # Backblaze B2 (S3-compatible). Secrets must only ever live in server env.
+    B2_ENDPOINT: str = ""
+    B2_REGION: str = "us-east-005"
+    B2_BUCKET: str = ""
+    B2_ACCESS_KEY_ID: str = ""
+    B2_SECRET_ACCESS_KEY: str = ""
+    STORAGE_PREFIX: str = "ColabAI"
+    STORAGE_URL_TTL_SECONDS: int = 3600
+    STORAGE_MAX_UPLOAD_MB: int = 2048
+    STORAGE_MULTIPART_THRESHOLD_MB: int = 64
+    STORAGE_MAX_CONCURRENT_UPLOADS: int = 4
+    STORAGE_RETRY_ATTEMPTS: int = 5
     DOWNLOAD_URL_BASE: str = "http://localhost:8000"
     ARTIFACT_URL_TTL_SECONDS: int = 86400
+
+    # Security: optional API-key -> owner mapping ("key1=alice,key2=bob").
+    # When set, artifact management endpoints enforce per-owner isolation.
+    API_KEY_OWNERS: str = ""
 
     # Callbacks
     CALLBACK_SECRET: str = ""
@@ -101,8 +118,8 @@ class Settings(BaseSettings):
     @field_validator("STORAGE_PROVIDER")
     @classmethod
     def _validate_storage_provider(cls, v: str) -> str:
-        if v not in {"local", "s3"}:
-            raise ValueError("STORAGE_PROVIDER must be 'local' or 's3'")
+        if v not in {"local", "s3", "b2"}:
+            raise ValueError("STORAGE_PROVIDER must be 'local', 's3' or 'b2'")
         return v
 
     @property
@@ -123,6 +140,19 @@ class Settings(BaseSettings):
         hosts = {h.strip().lower() for h in self.ALLOWED_ICON_HOSTS.split(",") if h.strip()}
         return hosts or None
 
+    @property
+    def api_key_owners(self) -> dict[str, str] | None:
+        """Map API key -> owner when API_KEY_OWNERS is configured, else None."""
+        mapping: dict[str, str] = {}
+        for pair in self.API_KEY_OWNERS.split(","):
+            pair = pair.strip()
+            if not pair or "=" not in pair:
+                continue
+            key, owner = pair.split("=", 1)
+            if key.strip() and owner.strip():
+                mapping[key.strip()] = owner.strip()
+        return mapping or None
+
     def validate_startup(self) -> list[str]:
         """Return a list of configuration problems that block startup."""
         problems: list[str] = []
@@ -141,6 +171,16 @@ class Settings(BaseSettings):
             self.STORAGE_BUCKET and self.STORAGE_ENDPOINT and self.STORAGE_ACCESS_KEY
         ):
             problems.append("STORAGE_PROVIDER=s3 requires bucket, endpoint and access key.")
+        if self.STORAGE_PROVIDER == "b2" and not (
+            self.B2_BUCKET
+            and self.B2_ENDPOINT
+            and self.B2_ACCESS_KEY_ID
+            and self.B2_SECRET_ACCESS_KEY
+        ):
+            problems.append(
+                "STORAGE_PROVIDER=b2 requires B2_BUCKET, B2_ENDPOINT, "
+                "B2_ACCESS_KEY_ID and B2_SECRET_ACCESS_KEY."
+            )
         if self.MEMORY_PROVIDER in {"mem0_api", "mem0_self_hosted"} and not self.MEM0_API_KEY:
             problems.append(f"MEMORY_PROVIDER={self.MEMORY_PROVIDER} requires MEM0_API_KEY.")
         return problems

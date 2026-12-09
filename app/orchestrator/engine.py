@@ -17,7 +17,8 @@ from app.models.base import get_session_factory
 from app.orchestrator.artifacts import prepare_artifact
 from app.orchestrator.errors import classify_error, unknown_error
 from app.schemas.build import BuildCommandV1
-from app.services import build_service
+from app.services import artifact_service, build_service
+from app.storage.b2 import build_key, mime_for
 from app.storage.base import get_storage, sha256_of
 
 log = logging.getLogger(__name__)
@@ -155,10 +156,51 @@ class Orchestrator:
             return
         checksum = sha256_of(data)
         filename = safe_filename(f"{record.name}-{record.version}", delivered_extension)
-        key = f"{record.build_id}/{filename}"
         storage = get_storage()
+        platform = command.targets[0] if command.targets else "other"
+        owner = record.source or "anonymous"
+        if storage.name == "b2":
+            key = build_key(
+                platform=platform,
+                fmt=delivered_extension,
+                owner=owner,
+                project_id=record.project_id,
+                build_id=record.build_id,
+                filename=filename,
+            )
+        else:
+            key = f"{record.build_id}/{filename}"
         await build_service.transition(session, record, "uploading")
-        url = await storage.put(key, data)
+        try:
+            url = await storage.put(key, data, mime_for(filename))
+        except BuilderError as exc:
+            # Never mark the artifact available when the durable upload failed.
+            await self._fail(
+                session,
+                record.build_id,
+                "STORAGE_UPLOAD_FAILED",
+                str(exc),
+                retryable=True,
+            )
+            return
+        await artifact_service.create_record(
+            session,
+            owner=owner,
+            project_id=record.project_id,
+            build_id=record.build_id,
+            file_name=filename,
+            extension=delivered_extension,
+            mime_type=mime_for(filename),
+            platform=platform,
+            format=delivered_extension,
+            size_bytes=len(data),
+            storage_provider=storage.name,
+            storage_key=key,
+            sha256=checksum,
+            version=record.version,
+            transfer_status="completed",
+            available=True,
+        )
         await build_service.transition(
             session,
             record,
