@@ -151,3 +151,28 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
   `ColabAI-1.0.0.exe` 80,535,355 bytes, SHA-256
   `27de6f3b25e04f10eb7b278a453be07e43912b37356c6472c12d6f0212cb050a`, valid PE (`MZ`),
   `build.completed` callback delivered; EXE copied to the user's Desktop for testing.
+
+## 2026-12-09 — Backblaze B2 as central artifact storage
+- `app/storage/b2.py`: boto3 SigV4 provider (lazy client, adaptive retries, multipart
+  TransferConfig, exponential-backoff retry on transient codes, head_object verify
+  after upload, presigned GET with TTL, version-aware delete, abort incomplete
+  multipart, real head_bucket health). Keys:
+  `ColabAI/<platform>/<format>/<owner>/<project>/<build>/<file>` with sanitized parts.
+- `artifacts` table + `artifact_service`; orchestrator `_deliver` uploads to B2 and
+  marks the artifact available ONLY after verified upload; failure =>
+  `STORAGE_UPLOAD_FAILED` (retryable), nothing exposed.
+- API: `GET /artifacts`, `GET /artifacts/{id}`, `GET /artifacts/{id}/download`
+  (presigned), `DELETE /artifacts/{id}`, `GET /storage/health`;
+  `API_KEY_OWNERS` enables per-owner isolation (403 cross-owner, tested).
+- Verification: 98 pytest passed locally (13 new B2 unit tests with in-memory fake,
+  orchestrator B2 delivery + upload-failure integration, artifacts API + owner
+  isolation); ruff check/format clean; mypy clean; semgrep 0 findings (164 rules);
+  bandit: app/ clean, 2 documented LOW in scripts/prepare_flutter_source.py;
+  CI `quality` run 48367125886 on 7d6280a: tests/ruff/mypy/bandit/semgrep/codeql all
+  success. B2 endpoint https://s3.us-east-005.backblazeb2.com reachable (HTTP 405 on
+  unauthenticated HEAD = alive).
+- BLOCKER: no `B2_ACCESS_KEY_ID`/`B2_SECRET_ACCESS_KEY` in local `.env` (verified:
+  zero B2_* entries) => authenticated real-bucket tests not possible from here.
+  Activate with STORAGE_PROVIDER=b2 + the 4 B2_* vars in server-side env only.
+- Fix during CI: boto3 was only in requirements.txt; CI installs `-e .[dev]`, so it
+  is now also in pyproject dependencies (commit 7d6280a).

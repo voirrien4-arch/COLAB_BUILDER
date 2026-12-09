@@ -76,12 +76,40 @@ See [.env.example](.env.example). Highlights:
 | `GITHUB_TOKEN/OWNER/REPOSITORY` | Enable the GitHub Actions backend |
 | `MEMORY_PROVIDER` | `disabled` \| `mem0_api` \| `mem0_self_hosted` |
 | `MEM0_API_KEY`, `MEM0_BASE_URL` | Mem0 credentials/endpoint |
-| `STORAGE_PROVIDER` | `local` \| `s3` (+ bucket/endpoint/keys) |
+| `STORAGE_PROVIDER` | `local` \| `s3` \| `b2` (Backblaze B2, S3-compatible) |
+| `B2_ENDPOINT` / `B2_REGION` / `B2_BUCKET` | e.g. `https://s3.us-east-005.backblazeb2.com` / `us-east-005` / `ColabAI1` |
+| `B2_ACCESS_KEY_ID` / `B2_SECRET_ACCESS_KEY` | **Server-side secrets only — never commit them or log them** |
+| `STORAGE_URL_TTL_SECONDS`, `STORAGE_MAX_UPLOAD_MB`, `STORAGE_MULTIPART_THRESHOLD_MB` | Presigned-URL lifetime, upload size cap, multipart threshold |
+| `API_KEY_OWNERS` | Optional `key=owner,...` map enabling per-owner artifact isolation |
 | `CALLBACK_SECRET` | HMAC secret for signed callbacks |
 | `MAX_CONCURRENT_BUILDS`, `BUILD_TIMEOUT_SECONDS` | Queue and build limits |
 
 All configuration is validated at startup; missing optional credentials degrade
 gracefully (documented per component).
+
+## Artifact storage (Backblaze B2)
+
+With `STORAGE_PROVIDER=b2`, every successful build is uploaded to B2 after the
+runner artifact is downloaded: SHA-256 computed, key built as
+`ColabAI/<platform>/<format>/<owner>/<project>/<build>/<file>`, upload verified
+with `head_object`, and only then is the `artifacts` DB row marked `available`.
+A failed upload fails the build with `STORAGE_UPLOAD_FAILED` (retryable) and the
+artifact is never exposed. The bucket stays private; downloads go through
+short-lived presigned URLs generated server-side:
+
+```
+GET /api/v1/artifacts                     list artifacts (owner-scoped with API_KEY_OWNERS)
+GET /api/v1/artifacts/{id}                metadata
+GET /api/v1/artifacts/{id}/download       presigned B2 URL (expires after STORAGE_URL_TTL_SECONDS)
+DELETE /api/v1/artifacts/{id}             delete B2 object (incl. versions) + mark deleted
+GET /api/v1/storage/health                real head_bucket health check + limits
+```
+
+Uploads use multipart transfer above `STORAGE_MULTIPART_THRESHOLD_MB` with
+retry/backoff on transient errors (`SlowDown`, 5xx, network). Without
+`B2_ACCESS_KEY_ID`/`B2_SECRET_ACCESS_KEY` the provider refuses to start (startup
+validation), so B2 tests run against an in-memory fake client; a real
+authenticated upload requires the keys in server-side env only.
 
 ## JSON command contract
 
