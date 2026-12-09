@@ -11,16 +11,42 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-VALID_EXTENSIONS = {"apk", "aab", "exe", "msi", "ipa", "web", "zip"}
-VALID_TARGETS = {"android", "windows", "ios", "web"}
+VALID_EXTENSIONS = {
+    "apk",
+    "aab",
+    "exe",
+    "msi",
+    "msix",
+    "dll",
+    "ipa",
+    "dmg",
+    "pkg",
+    "deb",
+    "rpm",
+    "appimage",
+    "web",
+    "zip",
+    "tar",
+    "gz",
+}
+VALID_TARGETS = {"android", "windows", "ios", "web", "linux", "macos", "archive"}
 TARGET_FOR_EXTENSION = {
     "apk": "android",
     "aab": "android",
     "exe": "windows",
     "msi": "windows",
+    "msix": "windows",
+    "dll": "windows",
     "ipa": "ios",
+    "dmg": "macos",
+    "pkg": "macos",
+    "deb": "linux",
+    "rpm": "linux",
+    "appimage": "linux",
     "web": "web",
     "zip": "web",
+    "tar": "archive",
+    "gz": "archive",
 }
 
 

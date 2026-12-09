@@ -43,9 +43,18 @@ PREFERRED_ARTIFACTS = {
     "aab": "application-aab",
     "exe": "application-exe",
     "msi": "application-msi",
+    "msix": "application-msix",
+    "dll": "application-dll",
     "ipa": "application-ipa",
+    "dmg": "application-dmg",
+    "pkg": "application-pkg",
+    "deb": "application-deb",
+    "rpm": "application-rpm",
+    "appimage": "application-appimage",
     "web": "application-web.zip",
     "zip": "application-web.zip",
+    "tar": "application-source.tar",
+    "gz": "application-source.tar.gz",
 }
 
 CONCLUSION_MAP = {
@@ -92,7 +101,14 @@ class GitHubActionsBackend(BuildBackend):
     def _workflow_for(self, command: BuildCommandV1) -> str:
         s = self._settings()
         target = command.targets[0] if command.targets else "android"
-        attr = WORKFLOW_FOR_TARGET.get(target, "GITHUB_WORKFLOW_ANDROID")
+        attr = WORKFLOW_FOR_TARGET.get(target)
+        if attr is None:
+            raise BackendUnavailableError(
+                f"No GitHub Actions workflow is configured for target '{target}' "
+                f"(extension '{command.extension}'). Supported targets: "
+                f"{sorted(WORKFLOW_FOR_TARGET)}. Linux/macOS/archive artifacts can be "
+                "delivered to storage by a self-hosted or docker backend."
+            )
         if target == "windows" and command.framework == "electron":
             attr = "GITHUB_WORKFLOW_WINDOWS_ELECTRON"
         return getattr(s, attr)

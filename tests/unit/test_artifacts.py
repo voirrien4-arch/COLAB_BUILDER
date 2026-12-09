@@ -67,3 +67,24 @@ def test_accepts_raw_non_zip_backend_artifact() -> None:
     result, extension = prepare_artifact(payload, "apk")
     assert result == payload
     assert extension == "apk"
+
+
+def test_unwraps_single_msix_and_deb_from_github_zip() -> None:
+    result, ext = prepare_artifact(_zip({"app.msix": b"msix-bytes"}), "msix")
+    assert (result, ext) == (b"msix-bytes", "msix")
+    result, ext = prepare_artifact(_zip({"app.deb": b"deb-bytes"}), "deb")
+    assert (result, ext) == (b"deb-bytes", "deb")
+
+
+def test_github_zip_wrapper_is_never_relabelled_tar_or_gz() -> None:
+    payload = _zip({"src/main.py": b"print('hi')"})
+    result, ext = prepare_artifact(payload, "tar")
+    assert (result, ext) == (payload, "zip")
+    result, ext = prepare_artifact(payload, "gz")
+    assert (result, ext) == (payload, "zip")
+
+
+def test_raw_tar_bytes_keep_tar_extension() -> None:
+    payload = b"ustar-raw-archive-bytes"
+    result, ext = prepare_artifact(payload, "tar")
+    assert (result, ext) == (payload, "tar")

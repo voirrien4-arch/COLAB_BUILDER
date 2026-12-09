@@ -30,13 +30,32 @@ class BuildCommandV1(BaseModel):
     # Required
     name: str = Field(min_length=1, max_length=80)
     version: str = Field(min_length=1, max_length=40)
-    extension: Literal["apk", "aab", "exe", "msi", "ipa", "web", "zip"]
+    extension: Literal[
+        "apk",
+        "aab",
+        "exe",
+        "msi",
+        "msix",
+        "dll",
+        "ipa",
+        "dmg",
+        "pkg",
+        "deb",
+        "rpm",
+        "appimage",
+        "web",
+        "zip",
+        "tar",
+        "gz",
+    ]
     prompt_value: str = Field(min_length=1, max_length=8000)
 
     # Optional with defaults
     creator_name: str = Field(default="Unknown", max_length=80)
     source: str = Field(default="anonymous")
-    targets: list[Literal["android", "windows", "ios", "web"]] = Field(default_factory=list)
+    targets: list[Literal["android", "windows", "ios", "web", "linux", "macos", "archive"]] = Field(
+        default_factory=list
+    )
     icon_url: str | None = None
     framework: Literal[
         "auto",

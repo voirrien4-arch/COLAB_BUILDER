@@ -42,8 +42,18 @@ def test_invalid_versions_rejected(version: str):
         ("aab", "android"),
         ("exe", "windows"),
         ("msi", "windows"),
+        ("msix", "windows"),
+        ("dll", "windows"),
         ("ipa", "ios"),
+        ("dmg", "macos"),
+        ("pkg", "macos"),
+        ("deb", "linux"),
+        ("rpm", "linux"),
+        ("appimage", "linux"),
         ("web", "web"),
+        ("zip", "web"),
+        ("tar", "archive"),
+        ("gz", "archive"),
     ],
 )
 def test_extension_target_mapping(ext: str, target: str):
@@ -64,7 +74,7 @@ def test_unknown_extension_rejected():
             {
                 "name": "X",
                 "version": "1.0.0",
-                "extension": "dmg",
+                "extension": "rar",
                 "prompt_value": "x",
             }
         )

@@ -207,3 +207,26 @@ async def test_selects_requested_artifact_type(monkeypatch):
     info = await backend.get_build_status("42", "aab")
     assert info.artifact_urls == ["https://test/aab"]
     get_settings.cache_clear()
+
+
+def test_workflow_for_unsupported_target_raises_clear_error():
+    """linux/macos/archive have no GitHub runner workflow: refuse explicitly,
+    never silently fall back to the Android workflow."""
+    backend = GitHubActionsBackend(client=_client(lambda r: httpx.Response(200)))
+    for ext, target in [("deb", "linux"), ("dmg", "macos"), ("tar", "archive")]:
+        cmd = BuildCommandV1.model_validate(
+            {"name": "X", "version": "1.0.0", "extension": ext, "prompt_value": "x"}
+        )
+        assert target in cmd.targets
+        with pytest.raises(BackendUnavailableError, match="No GitHub Actions workflow"):
+            backend._workflow_for(cmd)
+
+
+def test_workflow_for_all_supported_targets():
+    backend = GitHubActionsBackend(client=_client(lambda r: httpx.Response(200)))
+    for ext in ("apk", "exe", "ipa", "web"):
+        cmd = BuildCommandV1.model_validate(
+            {"name": "X", "version": "1.0.0", "extension": ext, "prompt_value": "x"}
+        )
+        wf = backend._workflow_for(cmd)
+        assert wf and wf.endswith(".yml")

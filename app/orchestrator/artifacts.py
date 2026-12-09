@@ -8,8 +8,23 @@ from pathlib import PurePosixPath
 
 from app.core.exceptions import ArtifactValidationError
 
-_SINGLE_FILE_EXTENSIONS = {"apk", "aab", "ipa", "exe", "msi"}
+_SINGLE_FILE_EXTENSIONS = {
+    "apk",
+    "aab",
+    "ipa",
+    "exe",
+    "msi",
+    "msix",
+    "dll",
+    "dmg",
+    "pkg",
+    "deb",
+    "rpm",
+    "appimage",
+}
 _BUNDLE_EXTENSIONS = {"web", "zip"}
+# Archive formats delivered as a whole; a GitHub ZIP wrapper is never relabeled tar/gz.
+_ARCHIVE_EXTENSIONS = {"tar", "gz"}
 
 
 def prepare_artifact(data: bytes, requested_extension: str) -> tuple[bytes, str]:
@@ -21,14 +36,17 @@ def prepare_artifact(data: bytes, requested_extension: str) -> tuple[bytes, str]
     """
     extension = requested_extension.lower().lstrip(".")
     if not zipfile.is_zipfile(BytesIO(data)):
-        return data, "zip" if extension in _BUNDLE_EXTENSIONS else extension
+        if extension in _BUNDLE_EXTENSIONS:
+            return data, "zip"
+        return data, extension  # raw bytes keep their honest extension (incl. tar/gz)
 
     try:
         with zipfile.ZipFile(BytesIO(data)) as archive:
             files = [info for info in archive.infolist() if not info.is_dir()]
-            if extension in _BUNDLE_EXTENSIONS:
+            if extension in _BUNDLE_EXTENSIONS or extension in _ARCHIVE_EXTENSIONS:
                 if not files:
                     raise ArtifactValidationError("Downloaded ZIP bundle is empty")
+                # GitHub wraps every artifact in a ZIP; never relabel it tar/gz.
                 return data, "zip"
 
             matches = [

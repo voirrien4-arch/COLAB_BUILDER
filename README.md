@@ -7,6 +7,12 @@ callback to the originating source.
 
 Target artifact formats: **APK / AAB** (Android, ubuntu runners), **EXE / MSI** (Windows,
 windows runners), **IPA** (iOS, macOS runners only), **Web bundles / PWA** (ubuntu).
+The storage contract also accepts **MSIX / DLL** (Windows), **DMG / PKG** (macOS),
+**DEB / RPM / AppImage** (Linux) and **ZIP / TAR / TAR.GZ** (web bundles and source
+archives): every accepted extension is stored under
+`ColabAI/<platform>/<format>/<owner>/<project>/<build>/<file>` with the right MIME type.
+Targets without a configured runner workflow (linux, macos, archive) are rejected with a
+clear `No GitHub Actions workflow ...` error instead of being silently misrouted.
 
 The real Flutter weather app in `examples/weather_app` has been built remotely end to
 end through the API and produces verified, directly downloadable artifacts:
