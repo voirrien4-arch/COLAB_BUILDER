@@ -44,19 +44,37 @@ async def test_mem0_adapter_add_and_search(monkeypatch):
             return httpx.Response(200, json={"results": [{"id": "m1"}]})
         if request.url.path == "/v1/memories/search/":
             return httpx.Response(
-                200, json={"results": [{"id": "m1", "memory": "prefers flutter", "score": 0.9}]}
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "m1",
+                            "memory": "prefers flutter",
+                            "score": 0.9,
+                            "metadata": {"project_id": "p1"},
+                        },
+                        {
+                            "id": "m2",
+                            "memory": "other project memory",
+                            "score": 0.8,
+                            "metadata": {"project_id": "other"},
+                        },
+                    ]
+                },
             )
         return httpx.Response(404)
 
     adapter = Mem0Adapter("mem0_api", client=_mock_mem0_client(handler))
     mem_id = await adapter.add(user_id="u1", text="prefers flutter", project_id="p1")
     assert mem_id == "m1"
-    results = await adapter.search(user_id="u1", query="framework")
-    assert results[0].text == "prefers flutter"
-    # namespace isolation payload
+    results = await adapter.search(user_id="u1", query="framework", project_id="p1")
+    assert [r.text for r in results] == ["prefers flutter"]  # cross-project filtered out
+    # identity payload: user_id top-level, project scoping inside metadata
     _, _, body = calls[0]
     payload = json.loads(body)
-    assert payload["user_id"] == "u1" and payload["project_id"] == "p1"
+    assert payload["user_id"] == "u1"
+    assert "project_id" not in payload
+    assert payload["metadata"]["project_id"] == "p1"
     get_settings.cache_clear()
 
 
