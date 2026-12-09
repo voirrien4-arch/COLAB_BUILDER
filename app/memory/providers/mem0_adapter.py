@@ -50,7 +50,9 @@ class Mem0Adapter(MemoryProvider):
         return {"user_id": user_id}
 
     @staticmethod
-    def _meta(project_id: str | None, category: str, metadata: dict[str, Any] | None) -> dict[str, Any]:
+    def _meta(
+        project_id: str | None, category: str, metadata: dict[str, Any] | None
+    ) -> dict[str, Any]:
         meta: dict[str, Any] = {"category": category, **(metadata or {})}
         if project_id:
             meta["project_id"] = project_id
