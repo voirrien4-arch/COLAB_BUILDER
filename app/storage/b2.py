@@ -171,10 +171,9 @@ class B2ArtifactStorage(ArtifactStorage):
         self._check_size(len(data))
         client = self._boto_client()
         bucket = self._settings().B2_BUCKET
-        stream = io.BytesIO(data)
         await self._retry(
             lambda: client.upload_fileobj(
-                stream,
+                io.BytesIO(data),  # fresh stream per attempt: s3transfer may close it
                 bucket,
                 key,
                 ExtraArgs={"ContentType": content_type},
