@@ -10,9 +10,7 @@ void main() {
       currency: 'FG',
       date: DateTime(2026, 12, 10, 9, 30),
     );
-    final back = MoneyEntry.fromJson(
-      (entry.toJson() as Map<String, dynamic>),
-    );
+    final back = MoneyEntry.fromJson(entry.toJson());
     expect(back.label, 'wifi');
     expect(back.amount, 100034);
     expect(back.currency, 'FG');
