@@ -1,4 +1,5 @@
-/// Real local notifications on Android/iOS via flutter_local_notifications.
+/// Real local notifications on Android/iOS via flutter_local_notifications 23.x
+/// (fully named-parameter API).
 library;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -11,10 +12,11 @@ bool _initialized = false;
 Future<void> _ensureInit() async {
   if (_initialized) return;
   tz.initializeTimeZones();
-  const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-  const ios = DarwinInitializationSettings();
   await _plugin.initialize(
-    const InitializationSettings(android: android, iOS: ios),
+    settings: const InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      iOS: DarwinInitializationSettings(),
+    ),
   );
   _initialized = true;
 }
@@ -37,7 +39,7 @@ Future<void> notifyShow(int id, String title, String body) async {
     android: AndroidNotificationDetails('mcamara', 'Mcamara', importance: Importance.high),
     iOS: DarwinNotificationDetails(),
   );
-  await _plugin.show(id, title, body, details);
+  await _plugin.show(id: id, title: title, body: body, notificationDetails: details);
 }
 
 Future<void> notifyScheduleDaily(
@@ -56,11 +58,11 @@ Future<void> notifyScheduleDaily(
     iOS: DarwinNotificationDetails(),
   );
   await _plugin.zonedSchedule(
-    id,
-    title,
-    body,
-    at,
-    details,
+    id: id,
+    title: title,
+    body: body,
+    scheduledDate: at,
+    notificationDetails: details,
     androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     matchDateTimeComponents: DateTimeComponents.time,
   );
@@ -85,11 +87,11 @@ Future<void> notifyScheduleWeekly(
     iOS: DarwinNotificationDetails(),
   );
   await _plugin.zonedSchedule(
-    id,
-    title,
-    body,
-    at,
-    details,
+    id: id,
+    title: title,
+    body: body,
+    scheduledDate: at,
+    notificationDetails: details,
     androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
   );
@@ -97,25 +99,24 @@ Future<void> notifyScheduleWeekly(
 
 Future<void> notifyScheduleOnce(int id, String title, String body, DateTime at) async {
   await _ensureInit();
-  final location = tzlib.local;
-  final tzAt = tzlib.TZDateTime.from(at, location);
+  final tzAt = tzlib.TZDateTime.from(at, tzlib.local);
   const details = NotificationDetails(
     android: AndroidNotificationDetails('mcamara_once', 'Alarme Mcamara'),
     iOS: DarwinNotificationDetails(),
   );
   await _plugin.zonedSchedule(
-    id,
-    title,
-    body,
-    tzAt,
-    details,
+    id: id,
+    title: title,
+    body: body,
+    scheduledDate: tzAt,
+    notificationDetails: details,
     androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
   );
 }
 
 Future<void> notifyCancel(int id) async {
   await _ensureInit();
-  await _plugin.cancel(id);
+  await _plugin.cancel(id: id);
 }
 
 Future<void> notifyCancelAll() async {
