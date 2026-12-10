@@ -192,3 +192,14 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
   referencing a non-existent MyApp. Fix: ship our own test/widget_test.dart
   (flutter create never overwrites existing files). Resubmitted all 5 formats
   (web/apk/aab/exe/msi) as -2 builds on 822859a; artifacts go to Backblaze B2.
+
+## 2026-12-10 — mcamara build iterations (lessons recorded for Mem0 error memory)
+- v1: flutter create scaffolded a broken test/widget_test.dart (expects MyApp) ->
+  ship our own test/widget_test.dart in the example source.
+- v2: flutter_local_notifications 18.x (runner-resolved) required
+  uiLocalNotificationDateInterpretation on zonedSchedule -> pinned ^23.0.4.
+- v3: timezone ^0.10.0 conflicted with FLN 23.x (needs ^0.11.0) -> FLUTTER_PUB_CONFLICT.
+- v4: FLN 23.x is fully named-parameter API (initialize(settings:), show(id:...),
+  zonedSchedule(id:/scheduledDate:/notificationDetails:), cancel(id:)) ->
+  rewrote lib/local_notify_mobile.dart accordingly.
+- v5 submitted on d45487d (web/apk/aab/exe/msi). Artifacts -> B2 on completion.
