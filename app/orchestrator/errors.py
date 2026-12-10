@@ -85,6 +85,25 @@ SIGNATURES: list[ErrorSignature] = [
         ("Fix the reported Dart error; run flutter analyze locally on the same SDK",),
     ),
     ErrorSignature(
+        "ANDROID_DESUGARING",
+        "error",
+        "android",
+        (
+            r"core library desugaring",
+            r"checkReleaseAarMetadata",
+            r"CheckAarMetadataWorkAction",
+            r"isCoreLibraryDesugaringEnabled",
+        ),
+        (
+            "A dependency (androidx.core / flutter_local_notifications) requires "
+            "core library desugaring",
+        ),
+        (
+            "Enable isCoreLibraryDesugaringEnabled in android/app/build.gradle.kts and add the "
+            "coreLibraryDesugaring desugar_jdk_libs dependency",
+        ),
+    ),
+    ErrorSignature(
         "FLUTTER_PUB_CONFLICT",
         "error",
         "android",

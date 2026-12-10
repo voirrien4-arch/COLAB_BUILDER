@@ -16,9 +16,10 @@ from app.api.routes import agent, artifacts, builds, memory, system
 from app.core.config import get_settings
 from app.core.exceptions import BuilderError
 from app.core.logging import configure_logging
-from app.models.base import init_db
+from app.models.base import get_session_factory, init_db
 from app.orchestrator.engine import Orchestrator
 from app.schemas.build import BuildCommandV1
+from app.services import build_service
 from app.workers.queue import AsyncBuildQueue
 
 log = logging.getLogger(__name__)
@@ -43,6 +44,12 @@ def create_app() -> FastAPI:
         await init_db()
         app.state.queue = AsyncBuildQueue(_handle_build)
         app.state.agent_service = agent_service_from_env()
+        async with get_session_factory()() as session:
+            pending = await build_service.recover_after_restart(session)
+        for record in pending:
+            await app.state.queue.enqueue(record.build_id, record.command_json, record.priority)
+        if pending:
+            log.info("re-enqueued queued builds after restart", extra={"count": len(pending)})
         log.info("application started", extra={"version": __version__})
         yield
         await app.state.queue.drain(timeout=10)

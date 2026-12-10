@@ -32,6 +32,37 @@ def _android_permissions(app_dir: Path, pubspec: str) -> None:
         manifest.write_text(text, encoding="utf-8")
 
 
+def _android_desugaring(app_dir: Path) -> None:
+    """Enable core library desugaring in the generated Android app module.
+
+    Recent androidx.core / flutter_local_notifications releases require library
+    desugaring; the `flutter create` template does not enable it, which makes
+    `:app:checkReleaseAarMetadata` fail on release builds.
+    """
+    gradle = app_dir / "android/app/build.gradle.kts"
+    if not gradle.is_file():
+        return
+    text = gradle.read_text(encoding="utf-8")
+    if "isCoreLibraryDesugaringEnabled" in text:
+        return
+    patch = (
+        "\nandroid {\n"
+        "    compileOptions {\n"
+        "        sourceCompatibility = JavaVersion.VERSION_17\n"
+        "        targetCompatibility = JavaVersion.VERSION_17\n"
+        "        isCoreLibraryDesugaringEnabled = true\n"
+        "    }\n"
+        "    kotlinOptions {\n"
+        '        jvmTarget = "17"\n'
+        "    }\n"
+        "}\n"
+        "dependencies {\n"
+        '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n'
+        "}\n"
+    )
+    gradle.write_text(text.rstrip() + "\n" + patch, encoding="utf-8")
+
+
 def _ios_permissions(app_dir: Path, pubspec: str) -> None:
     if "geolocator:" not in pubspec:
         return
@@ -90,6 +121,7 @@ def main() -> None:
         )
     if args.platform == "android":
         _android_permissions(app_dir, pubspec)
+        _android_desugaring(app_dir)
     if args.platform == "ios":
         _ios_permissions(app_dir, pubspec)
     print(f"Prepared Flutter source: {app_dir}")

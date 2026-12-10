@@ -30,6 +30,10 @@ TRANSITIONS: dict[str, set[str]] = {
 
 TERMINAL_STATES = {"completed", "failed", "cancelled"}
 
+# In-flight stages: a restart while a build sits here leaves it stuck, because
+# the in-process queue does not survive the process boundary.
+ACTIVE_STATES = ("preparing", "building", "packaging", "uploading")
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
@@ -140,3 +144,25 @@ async def cancel_build(session: AsyncSession, record: BuildRecord) -> BuildRecor
     if record.status in TERMINAL_STATES:
         raise ConflictError(f"Build is already in terminal state {record.status}")
     return await transition(session, record, "cancelled")
+
+
+async def recover_after_restart(session: AsyncSession) -> list[BuildRecord]:
+    """Recover persisted state after a process restart.
+
+    Builds still ``queued`` never started and are returned so the caller can
+    re-enqueue them. Builds caught mid-flight (preparing/building/packaging/
+    uploading) cannot be resumed by the in-process worker, so they are marked
+    failed with a retryable ``INTERRUPTED_BY_RESTART`` code.
+    """
+    recovered = await list_builds(session, status="queued", limit=200)
+    result = await session.execute(select(BuildRecord).where(BuildRecord.status.in_(ACTIVE_STATES)))
+    for record in result.scalars().all():
+        await mark_failed(
+            session,
+            record,
+            error_code="INTERRUPTED_BY_RESTART",
+            message="Build was interrupted by a server restart and can be retried",
+            retryable=True,
+        )
+        log.warning("build interrupted by restart", extra={"build_id": record.build_id})
+    return recovered
