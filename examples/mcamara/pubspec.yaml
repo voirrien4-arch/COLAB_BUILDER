@@ -15,7 +15,7 @@ dependencies:
   share_plus: ^10.1.1
   shared_preferences: ^2.3.5
   intl: ^0.20.0
-  flutter_local_notifications: ^18.0.1
+  flutter_local_notifications: ^23.0.4
   timezone: ^0.10.0
 
 dev_dependencies:

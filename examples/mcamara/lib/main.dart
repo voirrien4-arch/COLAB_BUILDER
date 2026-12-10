@@ -857,7 +857,7 @@ class _LessonsTabState extends State<LessonsTab> {
       await widget.store.addLesson(Lesson(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         subject: _selectedSubject,
-        photoPath: photo!.path,
+        photoPath: photo.path,
         status: LessonStatus.pasAJour,
         date: DateTime.now(),
       ));
