@@ -176,3 +176,19 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
   Activate with STORAGE_PROVIDER=b2 + the 4 B2_* vars in server-side env only.
 - Fix during CI: boto3 was only in requirements.txt; CI installs `-e .[dev]`, so it
   is now also in pyproject dependencies (commit 7d6280a).
+
+## 2026-12-10 — Mem0 live verification + mcamara mission
+- Mem0 adapter fixed against the real managed API (api.mem0.ai):
+  health probed via GET /v1/memories/ (no /health route) -> {"healthy":true,"http":200};
+  add returns the queued event id (real id d708f333-85e6-4ca7-ae99-b2d1460eaa0b);
+  search answers a bare list and project scoping moved to metadata (bare top-level
+  project_id is rejected with 400). Live semantic search returned 5 scored results.
+- examples/mcamara: new Flutter app (local multi-currency bank FG/FCA, tasks,
+  objectives with remaining days, geolocation country detection, daily/weekly
+  reminder notifications, timetable with alarms, lessons by photo with subject
+  picker, sharing). Conditional notification import (real on Android/iOS, stub
+  on web/Windows) keeps every platform buildable.
+- First build batch failed: flutter create scaffolded test/widget_test.dart
+  referencing a non-existent MyApp. Fix: ship our own test/widget_test.dart
+  (flutter create never overwrites existing files). Resubmitted all 5 formats
+  (web/apk/aab/exe/msi) as -2 builds on 822859a; artifacts go to Backblaze B2.
