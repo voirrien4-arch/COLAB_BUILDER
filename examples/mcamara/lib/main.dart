@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File;
 
@@ -268,11 +267,11 @@ class McamaraServices {
 
   Future<CountryInfo?> detectCountry() async {
     try {
-      final permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
       var ok = permission == LocationPermission.whileInUse || permission == LocationPermission.always;
       if (!ok) {
-        ok = await Geolocator.requestPermission() == LocationPermission.whileInUse ||
-            await Geolocator.requestPermission() == LocationPermission.always;
+        permission = await Geolocator.requestPermission();
+        ok = permission == LocationPermission.whileInUse || permission == LocationPermission.always;
       }
       if (!ok) return null;
       final pos = await Geolocator.getCurrentPosition(
