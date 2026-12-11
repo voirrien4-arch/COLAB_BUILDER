@@ -214,3 +214,16 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
 - exe/msi stuck in `queued` after an API restart: added recover_after_restart()
   (re-enqueue queued, mark in-flight INTERRUPTED_BY_RESTART retryable). Verified live.
 - Added ANDROID_DESUGARING error signature; silenced aiosqlite DEBUG flood.
+
+## 2026-12-11 — AGP 9 new-DSL lesson (8395571)
+- Flutter stable now ships AGP 9.0 (newDsl=true default). The legacy `android {}`
+  (BaseAppModuleExtension) is a hard script-compilation error under the OLD DSL.
+- Pinning android.newDsl=false made it WORSE (forces old DSL -> errors).
+  Fix: let AGP 9 use its default new DSL; the desugaring patch only appends a
+  compileOptions(isCoreLibraryDesugaringEnabled)+desugar_jdk_libs block valid in
+  both DSLs, and avoids the deprecated kotlinOptions block.
+- Server process kept getting killed externally mid-build -> added
+  scripts/run_server.sh supervisor loop; recovery marks in-flight builds
+  INTERRUPTED_BY_RESTART (retryable) and re-enqueues queued ones.
+- v8 web build COMPLETED end-to-end: artifact in B2, pre-signed URL, SHA-256
+  verified locally (Mcamara-1.0.0.zip, 14265781 bytes).

@@ -45,12 +45,23 @@ def _android_desugaring(app_dir: Path) -> None:
     text = gradle.read_text(encoding="utf-8")
     if "isCoreLibraryDesugaringEnabled" in text:
         return
-    # Append a second android{} block (Gradle merges them). compileOptions and
-    # isCoreLibraryDesugaringEnabled exist in both the legacy and the AGP 9
-    # new DSL, so this patch compiles under either; we deliberately avoid the
-    # deprecated kotlinOptions block, which is a hard error under the new DSL.
+    # Append a second android{} block (Gradle merges them). compileOptions,
+    # compileSdk and isCoreLibraryDesugaringEnabled exist in both the legacy and
+    # the AGP 9 new DSL, so this patch compiles under either; we deliberately
+    # avoid the deprecated kotlinOptions block, which is a hard error under the
+    # new DSL. compileSdk 37 is required by flutter_local_notifications 23.x and
+    # androidx.core 1.19.0 (checkReleaseAarMetadata).
+    props = app_dir / "android/gradle.properties"
+    if props.is_file():
+        ptext = props.read_text(encoding="utf-8")
+        if "android.suppressUnsupportedCompileSdk" not in ptext:
+            props.write_text(
+                ptext.rstrip() + "\nandroid.suppressUnsupportedCompileSdk=37\n",
+                encoding="utf-8",
+            )
     patch = (
         "\nandroid {\n"
+        "    compileSdk = 37\n"
         "    compileOptions {\n"
         "        sourceCompatibility = JavaVersion.VERSION_17\n"
         "        targetCompatibility = JavaVersion.VERSION_17\n"
