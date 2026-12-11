@@ -203,3 +203,14 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
   zonedSchedule(id:/scheduledDate:/notificationDetails:), cancel(id:)) ->
   rewrote lib/local_notify_mobile.dart accordingly.
 - v5 submitted on d45487d (web/apk/aab/exe/msi). Artifacts -> B2 on completion.
+
+## 2026-12-10 — Android desugaring fix + restart recovery (747b382)
+- Root cause of mcamara apk/aab failures: `flutter_local_notifications` 23.x pulls
+  androidx.core 1.19.0 which requires core library desugaring; `:app:checkReleaseAarMetadata`
+  failed. Fix: prepare_flutter_source.py now appends an `android { compileOptions {
+  isCoreLibraryDesugaringEnabled = true; Java 17 } }` + `coreLibraryDesugaring(desugar_jdk_libs:2.1.5)`
+  block to the generated android/app/build.gradle.kts (idempotent).
+- web build v6 failed locally (GH run succeeded) due to transient artifact download -> resubmit.
+- exe/msi stuck in `queued` after an API restart: added recover_after_restart()
+  (re-enqueue queued, mark in-flight INTERRUPTED_BY_RESTART retryable). Verified live.
+- Added ANDROID_DESUGARING error signature; silenced aiosqlite DEBUG flood.

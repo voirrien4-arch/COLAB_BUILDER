@@ -129,9 +129,14 @@ class GitHubActionsBackend(BuildBackend):
         if workflow == self._settings().GITHUB_WORKFLOW_WINDOWS:
             inputs["build_msi"] = command.extension == "msi"
         payload = {"ref": "main", "inputs": inputs}
-        resp = await client.post(
-            f"/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", json=payload
-        )
+        try:
+            resp = await client.post(
+                f"/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches", json=payload
+            )
+        except (httpx.TimeoutException, httpx.NetworkError, httpx.TransportError) as exc:
+            raise BackendUnavailableError(
+                f"GitHub API unreachable during dispatch: {type(exc).__name__}"
+            ) from exc
         if resp.status_code == 503:
             raise BackendUnavailableError("GitHub API unavailable (rate limit or outage)")
         if resp.status_code not in (200, 201, 204):
@@ -139,19 +144,24 @@ class GitHubActionsBackend(BuildBackend):
                 f"workflow_dispatch failed with HTTP {resp.status_code}: {resp.text[:300]}"
             )
         run_id = ""
-        for attempt in range(12):
-            runs = await client.get(
-                f"/repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
-                params={"event": "workflow_dispatch", "per_page": 10},
-            )
-            if runs.status_code == 200:
+        for attempt in range(15):
+            try:
+                runs = await client.get(
+                    f"/repos/{owner}/{repo}/actions/workflows/{workflow}/runs",
+                    params={"event": "workflow_dispatch", "per_page": 10},
+                )
+            except (httpx.TimeoutException, httpx.NetworkError, httpx.TransportError):
+                runs = None
+            if runs is not None and runs.status_code == 200:
+                wanted = f"build-{build_id}"
                 for run in runs.json().get("workflow_runs", []):
-                    if run.get("display_title") == f"build-{build_id}" and run.get("id"):
+                    title = run.get("display_title") or run.get("name") or ""
+                    if wanted in title and run.get("id"):
                         run_id = str(run["id"])
                         break
             if run_id:
                 break
-            if attempt < 11:
+            if attempt < 14:
                 await asyncio.sleep(2)
         log.info("github workflow dispatched", extra={"build_id": build_id})
         return BuildSubmission(
@@ -211,7 +221,7 @@ class GitHubActionsBackend(BuildBackend):
         _, _owner, _repo, _ = self._require_config()
         client = await self._http()
         error = "unknown download error"
-        for attempt in range(6):
+        for attempt in range(8):
             try:
                 # GitHub's API URL redirects to a temporary signed storage URL.
                 resp = await client.get(artifact_url, follow_redirects=True)
@@ -225,8 +235,8 @@ class GitHubActionsBackend(BuildBackend):
                 # ProtocolError such as RemoteProtocolError ("Server disconnected
                 # without sending a response"); both are transient here.
                 error = type(exc).__name__
-            if attempt < 5:
-                await asyncio.sleep(min(0.5 * (2**attempt), 8.0))
+            if attempt < 7:
+                await asyncio.sleep(min(1.0 * (2**attempt), 15.0))
         raise BuildFailedError(f"Artifact download failed after retries: {error}")
 
     async def get_logs(self, run_id: str) -> str:

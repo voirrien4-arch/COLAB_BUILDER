@@ -45,6 +45,16 @@ def _android_desugaring(app_dir: Path) -> None:
     text = gradle.read_text(encoding="utf-8")
     if "isCoreLibraryDesugaringEnabled" in text:
         return
+    # AGP 9 enables the new DSL by default, which turns the legacy `android {}`
+    # block emitted by the Flutter template into a script compilation error.
+    # Pin the legacy DSL so both the template block and the patch below compile.
+    props = app_dir / "android/gradle.properties"
+    if props.is_file():
+        ptext = props.read_text(encoding="utf-8")
+        if "android.newDsl" not in ptext:
+            props.write_text(ptext.rstrip() + "\nandroid.newDsl=false\n", encoding="utf-8")
+    else:
+        props.write_text("android.newDsl=false\n", encoding="utf-8")
     patch = (
         "\nandroid {\n"
         "    compileOptions {\n"
