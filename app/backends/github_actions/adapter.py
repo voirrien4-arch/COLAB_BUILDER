@@ -231,10 +231,12 @@ class GitHubActionsBackend(BuildBackend):
         _, _owner, _repo, _ = self._require_config()
         client = await self._http()
         error = "unknown download error"
+        # Signed storage URLs can trickle slowly; allow long per-read stalls.
+        dl_timeout = httpx.Timeout(60.0, read=900.0)
         for attempt in range(8):
             try:
                 # GitHub's API URL redirects to a temporary signed storage URL.
-                resp = await client.get(artifact_url, follow_redirects=True)
+                resp = await client.get(artifact_url, follow_redirects=True, timeout=dl_timeout)
                 if resp.status_code == 200:
                     return resp.content
                 error = f"HTTP {resp.status_code}"
