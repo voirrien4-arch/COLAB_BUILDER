@@ -227,3 +227,13 @@ fixed argv, documented), CodeQL green via the `quality` workflow (runs `47952066
   INTERRUPTED_BY_RESTART (retryable) and re-enqueues queued ones.
 - v8 web build COMPLETED end-to-end: artifact in B2, pre-signed URL, SHA-256
   verified locally (Mcamara-1.0.0.zip, 14265781 bytes).
+
+## 2026-12-11 — mcamara delivered (all formats) on a781e7c
+- Final root causes fixed for Android on Flutter stable/AGP 9:
+  compileSdk 37 (FLN 23.x + androidx.core 1.19), core-library desugaring,
+  JDK 21 + lintVital disabled (lint crash List.removeLast on JDK 17).
+- Delivered to C:\Users\DELL\Desktop\mcamara (SHA-256 verified vs B2 records):
+  web zip 8fe7eb70..., apk 47983938..., aab 68576bdc..., exe 2f735130...,
+  msi cabf1db1..., windows bundle zip 11a14b71... (runnable Windows app).
+- Restart recovery + supervised server (scripts/run_server.sh) proved live.
+- 113 unit/integration tests pass; ruff + mypy clean.
