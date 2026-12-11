@@ -189,7 +189,9 @@ class GitHubActionsBackend(BuildBackend):
             if run_id.startswith("workflow:"):
                 return BuildStatusInfo(status="queued", details={"workflow": run_id})
             resp = await client.get(f"/repos/{owner}/{repo}/actions/runs/{run_id}")
-        except (httpx.TimeoutException, httpx.NetworkError) as exc:
+        except httpx.TransportError as exc:
+            # TransportError covers NetworkError, TimeoutException and
+            # ProtocolError (e.g. RemoteProtocolError "Server disconnected").
             raise BackendUnavailableError(f"GitHub API unreachable: {type(exc).__name__}") from exc
         if resp.status_code != 200:
             raise BackendUnavailableError(f"Cannot read run {run_id}: HTTP {resp.status_code}")

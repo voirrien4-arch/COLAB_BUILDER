@@ -259,5 +259,23 @@
       "status": "queued",
       "idempotent_replay": false
     }
+  },
+  "mcamara-linux-targz-r10": {
+    "status": 202,
+    "build_id": "build_121f8d9a9aef325012733063",
+    "body": {
+      "build_id": "build_121f8d9a9aef325012733063",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-macos-app-r10": {
+    "status": 202,
+    "build_id": "build_5c195f12e86f60c05564128d",
+    "body": {
+      "build_id": "build_5c195f12e86f60c05564128d",
+      "status": "queued",
+      "idempotent_replay": false
+    }
   }
 }
