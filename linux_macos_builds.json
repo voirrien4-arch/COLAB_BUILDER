@@ -187,5 +187,23 @@
       "status": "queued",
       "idempotent_replay": false
     }
+  },
+  "mcamara-linux-rpm-r5": {
+    "status": 202,
+    "build_id": "build_dc63c7c93ee05e5ac17d8b6f",
+    "body": {
+      "build_id": "build_dc63c7c93ee05e5ac17d8b6f",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-macos-app-r5": {
+    "status": 202,
+    "build_id": "build_dbcf477b8eea2031a0cf96af",
+    "body": {
+      "build_id": "build_dbcf477b8eea2031a0cf96af",
+      "status": "queued",
+      "idempotent_replay": false
+    }
   }
 }

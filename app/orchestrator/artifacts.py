@@ -43,11 +43,29 @@ def prepare_artifact(data: bytes, requested_extension: str) -> tuple[bytes, str]
     try:
         with zipfile.ZipFile(BytesIO(data)) as archive:
             files = [info for info in archive.infolist() if not info.is_dir()]
-            if extension in _BUNDLE_EXTENSIONS or extension in _ARCHIVE_EXTENSIONS:
+            if extension in _BUNDLE_EXTENSIONS:
                 if not files:
                     raise ArtifactValidationError("Downloaded ZIP bundle is empty")
-                # GitHub wraps every artifact in a ZIP; never relabel it tar/gz.
+                # Web bundles must keep their runtime assets together: stay ZIP.
                 return data, "zip"
+            if extension in _ARCHIVE_EXTENSIONS:
+                # Unwrap the single real archive inside the GitHub ZIP wrapper.
+                inner = [
+                    info
+                    for info in files
+                    if info.filename.endswith((".tar.gz", ".tgz", ".tar"))
+                ]
+                if len(inner) == 1:
+                    real = "tar" if inner[0].filename.endswith(".tar") else "tar.gz"
+                    return archive.read(inner[0]), real
+                if not files:
+                    raise ArtifactValidationError("Downloaded ZIP bundle is empty")
+                return data, "zip"
+            if extension == "app":
+                # A macOS .app ships as one .app.zip inside the GitHub wrapper.
+                inner = [info for info in files if info.filename.endswith(".app.zip")]
+                if len(inner) == 1:
+                    return archive.read(inner[0]), "app.zip"
 
             matches = [
                 info
