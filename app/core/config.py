@@ -24,6 +24,7 @@ VALID_EXTENSIONS = {
     "deb",
     "rpm",
     "appimage",
+    "app",
     "web",
     "zip",
     "tar",
@@ -43,6 +44,7 @@ TARGET_FOR_EXTENSION = {
     "deb": "linux",
     "rpm": "linux",
     "appimage": "linux",
+    "app": "macos",
     "web": "web",
     "zip": "web",
     "tar": "archive",
@@ -82,6 +84,8 @@ class Settings(BaseSettings):
     GITHUB_WORKFLOW_WINDOWS_ELECTRON: str = "build-windows-electron.yml"
     GITHUB_WORKFLOW_IOS: str = "build-ios.yml"
     GITHUB_WORKFLOW_WEB: str = "build-web.yml"
+    GITHUB_WORKFLOW_LINUX: str = "build-linux.yml"
+    GITHUB_WORKFLOW_MACOS: str = "build-macos.yml"
     GITHUB_API_BASE: str = "https://api.github.com"
 
     # Memory

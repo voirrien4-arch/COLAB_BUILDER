@@ -210,10 +210,10 @@ async def test_selects_requested_artifact_type(monkeypatch):
 
 
 def test_workflow_for_unsupported_target_raises_clear_error():
-    """linux/macos/archive have no GitHub runner workflow: refuse explicitly,
-    never silently fall back to the Android workflow."""
+    """Archive-only targets have no GitHub runner workflow: refuse explicitly,
+    never silently fall back to another platform workflow."""
     backend = GitHubActionsBackend(client=_client(lambda r: httpx.Response(200)))
-    for ext, target in [("deb", "linux"), ("dmg", "macos"), ("tar", "archive")]:
+    for ext, target in [("tar", "archive"), ("gz", "archive")]:
         cmd = BuildCommandV1.model_validate(
             {"name": "X", "version": "1.0.0", "extension": ext, "prompt_value": "x"}
         )
@@ -224,7 +224,7 @@ def test_workflow_for_unsupported_target_raises_clear_error():
 
 def test_workflow_for_all_supported_targets():
     backend = GitHubActionsBackend(client=_client(lambda r: httpx.Response(200)))
-    for ext in ("apk", "exe", "ipa", "web"):
+    for ext in ("apk", "exe", "ipa", "web", "appimage", "deb", "rpm", "app", "dmg", "pkg"):
         cmd = BuildCommandV1.model_validate(
             {"name": "X", "version": "1.0.0", "extension": ext, "prompt_value": "x"}
         )

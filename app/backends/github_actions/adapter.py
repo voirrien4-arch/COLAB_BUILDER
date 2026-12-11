@@ -28,6 +28,8 @@ WORKFLOW_FOR_TARGET = {
     "windows": "GITHUB_WORKFLOW_WINDOWS",
     "ios": "GITHUB_WORKFLOW_IOS",
     "web": "GITHUB_WORKFLOW_WEB",
+    "linux": "GITHUB_WORKFLOW_LINUX",
+    "macos": "GITHUB_WORKFLOW_MACOS",
 }
 
 STATUS_MAP = {
@@ -51,6 +53,7 @@ PREFERRED_ARTIFACTS = {
     "deb": "application-deb",
     "rpm": "application-rpm",
     "appimage": "application-appimage",
+    "app": "application-app.zip",
     "web": "application-web.zip",
     "zip": "application-web.zip",
     "tar": "application-source.tar",
@@ -106,8 +109,8 @@ class GitHubActionsBackend(BuildBackend):
             raise BackendUnavailableError(
                 f"No GitHub Actions workflow is configured for target '{target}' "
                 f"(extension '{command.extension}'). Supported targets: "
-                f"{sorted(WORKFLOW_FOR_TARGET)}. Linux/macOS/archive artifacts can be "
-                "delivered to storage by a self-hosted or docker backend."
+                f"{sorted(WORKFLOW_FOR_TARGET)}. 'archive' artifacts can be delivered "
+                "to storage by a self-hosted or docker backend."
             )
         if target == "windows" and command.framework == "electron":
             attr = "GITHUB_WORKFLOW_WINDOWS_ELECTRON"
@@ -128,6 +131,13 @@ class GitHubActionsBackend(BuildBackend):
         }
         if workflow == self._settings().GITHUB_WORKFLOW_WINDOWS:
             inputs["build_msi"] = command.extension == "msi"
+        target = command.targets[0] if command.targets else ""
+        if target == "linux":
+            inputs["linux_format"] = {"gz": "tar.gz", "tar": "tar.gz"}.get(
+                command.extension, command.extension
+            )
+        if target == "macos":
+            inputs["macos_format"] = "app" if command.extension == "app" else command.extension
         payload = {"ref": "main", "inputs": inputs}
         try:
             resp = await client.post(

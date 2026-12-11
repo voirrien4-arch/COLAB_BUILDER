@@ -112,6 +112,40 @@ SIGNATURES: list[ErrorSignature] = [
         ("Run flutter pub upgrade --major-versions or pin compatible versions",),
     ),
     ErrorSignature(
+        "LINUX_BUILD_FAILED",
+        "error",
+        "linux",
+        (
+            r"flutter build linux",
+            r"No supported Linux",
+            r"clang|cmake|ninja|pkg-config|libgtk-3",
+            r"dpkg-deb|rpmbuild|appimagetool",
+            r"AppImage",
+        ),
+        ("Linux desktop toolchain or packaging tool missing/incompatible",),
+        (
+            "Install clang/cmake/ninja/pkg-config/libgtk-3-dev on an ubuntu runner; "
+            "for AppImage ensure appimagetool runs with APPIMAGE_EXTRACT_AND_RUN=1",
+        ),
+    ),
+    ErrorSignature(
+        "MACOS_BUILD_FAILED",
+        "error",
+        "macos",
+        (
+            r"flutter build macos",
+            r"Xcode",
+            r"hdiutil|pkgbuild",
+            r"CodeSign",
+            r"provisioning profile",
+        ),
+        ("macOS build or packaging/signing failed on the macOS runner",),
+        (
+            "Build on macos-latest with Xcode; for signed/notarized artifacts provide "
+            "Apple Developer credentials as secrets",
+        ),
+    ),
+    ErrorSignature(
         "IOS_SIGNING",
         "critical",
         "ios",

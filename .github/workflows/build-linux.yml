@@ -1,0 +1,99 @@
+name: build-linux
+run-name: build-${{ inputs.build_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Builder build id
+        required: true
+        type: string
+      command_json:
+        description: Normalized build command JSON (data only, never executed)
+        required: true
+        type: string
+      source_repository:
+        required: true
+        type: string
+      source_ref:
+        default: main
+        type: string
+      source_subdirectory:
+        default: .
+        type: string
+      project_name:
+        default: generated_app
+        type: string
+      linux_format:
+        description: appimage | deb | rpm | tar.gz
+        default: appimage
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_DIR: _source/${{ inputs.source_subdirectory }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out application source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.BUILDER_GITHUB_TOKEN }}
+          path: _source
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev dpkg rpm 2>/dev/null || \
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - name: Prepare requested source
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: python scripts/prepare_flutter_source.py --workspace "$GITHUB_WORKSPACE" --app-dir "$APP_DIR" --project-name "$PROJECT_NAME" --platform linux
+      - name: Resolve dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+      - name: Run application tests
+        working-directory: ${{ env.APP_DIR }}
+        run: if [ -d test ]; then flutter test; fi
+      - name: Analyze application source
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze --no-fatal-infos
+      - name: Build Linux release bundle
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build linux --release
+      - name: Package Linux artifact
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+          FORMAT: ${{ inputs.linux_format }}
+        run: bash scripts/package_linux.sh "$APP_DIR" "$FORMAT" "$PROJECT_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-appimage
+          path: ${{ env.APP_DIR }}/build/linux/x64/release/*.AppImage
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-deb
+          path: ${{ env.APP_DIR }}/build/linux/x64/release/*.deb
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-rpm
+          path: ${{ env.APP_DIR }}/build/linux/x64/release/*.rpm
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-linux.tar.gz
+          path: ${{ env.APP_DIR }}/build/linux/x64/release/*.tar.gz
+          if-no-files-found: ignore

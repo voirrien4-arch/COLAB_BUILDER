@@ -1,0 +1,89 @@
+name: build-macos
+run-name: build-${{ inputs.build_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: Builder build id
+        required: true
+        type: string
+      command_json:
+        description: Normalized build command JSON (data only, never executed)
+        required: true
+        type: string
+      source_repository:
+        required: true
+        type: string
+      source_ref:
+        default: main
+        type: string
+      source_subdirectory:
+        default: .
+        type: string
+      project_name:
+        default: generated_app
+        type: string
+      macos_format:
+        description: app | dmg | pkg
+        default: app
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      APP_DIR: _source/${{ inputs.source_subdirectory }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out application source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.BUILDER_GITHUB_TOKEN }}
+          path: _source
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Prepare requested source
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: python scripts/prepare_flutter_source.py --workspace "$GITHUB_WORKSPACE" --app-dir "$APP_DIR" --project-name "$PROJECT_NAME" --platform macos
+      - name: Resolve dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+      - name: Run application tests
+        working-directory: ${{ env.APP_DIR }}
+        run: if [ -d test ]; then flutter test; fi
+      - name: Analyze application source
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter analyze --no-fatal-infos
+      - name: Build macOS release app
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build macos --release
+      - name: Package macOS artifact
+        env:
+          PROJECT_NAME: ${{ inputs.project_name }}
+          FORMAT: ${{ inputs.macos_format }}
+        run: bash scripts/package_macos.sh "$APP_DIR" "$FORMAT" "$PROJECT_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-app.zip
+          path: ${{ env.APP_DIR }}/build/macos/*.zip
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-dmg
+          path: ${{ env.APP_DIR }}/build/macos/*.dmg
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: application-pkg
+          path: ${{ env.APP_DIR }}/build/macos/*.pkg
+          if-no-files-found: ignore

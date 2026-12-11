@@ -100,7 +100,11 @@ def main() -> None:
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--app-dir", required=True)
     parser.add_argument("--project-name", required=True)
-    parser.add_argument("--platform", required=True, choices=["android", "windows", "ios", "web"])
+    parser.add_argument(
+        "--platform",
+        required=True,
+        choices=["android", "windows", "ios", "web", "linux", "macos"],
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", args.project_name):
         raise ValueError("Invalid Dart project name")

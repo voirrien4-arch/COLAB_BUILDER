@@ -43,6 +43,7 @@ class BuildCommandV1(BaseModel):
         "deb",
         "rpm",
         "appimage",
+        "app",
         "web",
         "zip",
         "tar",
