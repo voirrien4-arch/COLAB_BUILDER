@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ops_common import ROOT, api_headers, load_jobs  # noqa: E402
+from ops_common import api_headers, load_jobs
 
 BASE = "http://127.0.0.1:8000/api/v1"
 DEST = Path(r"C:\Users\DELL\Desktop\mcamara")
@@ -17,7 +17,9 @@ DEST.mkdir(parents=True, exist_ok=True)
 def download(key: str) -> None:
     jobs = load_jobs()
     bid = jobs[key]["build_id"]
-    arts = httpx.get(f"{BASE}/artifacts", headers=api_headers(), params={"build_id": bid}, timeout=30).json()
+    arts = httpx.get(
+        f"{BASE}/artifacts", headers=api_headers(), params={"build_id": bid}, timeout=30
+    ).json()
     items = arts.get("artifacts") or arts.get("items") or arts
     if not items:
         print(f"{key}: NO ARTIFACT", flush=True)

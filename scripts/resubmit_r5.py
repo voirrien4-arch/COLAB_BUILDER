@@ -1,5 +1,4 @@
 import httpx
-
 from ops_common import api_headers, load_jobs, save_jobs
 
 PROMPT = (
@@ -22,9 +21,7 @@ BASE = {
 }
 JOBS = [
     ("mcamara-linux-rpm-r5", "rpm", ["linux"]),
-    
     ("mcamara-macos-app-r5", "app", ["macos"]),
-    
 ]
 jobs = load_jobs()
 for idem, ext, targets in JOBS:

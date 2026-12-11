@@ -1,7 +1,6 @@
 import time
 
 import httpx
-
 from ops_common import ROOT, api_headers, load_jobs
 
 BASE = "http://127.0.0.1:8000/api/v1"

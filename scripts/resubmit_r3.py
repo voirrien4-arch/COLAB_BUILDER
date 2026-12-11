@@ -1,5 +1,4 @@
 import httpx
-
 from ops_common import api_headers, load_jobs, save_jobs
 
 PROMPT = (

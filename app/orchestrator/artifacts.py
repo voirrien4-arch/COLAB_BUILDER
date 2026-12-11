@@ -51,9 +51,7 @@ def prepare_artifact(data: bytes, requested_extension: str) -> tuple[bytes, str]
             if extension in _ARCHIVE_EXTENSIONS:
                 # Unwrap the single real archive inside the GitHub ZIP wrapper.
                 inner = [
-                    info
-                    for info in files
-                    if info.filename.endswith((".tar.gz", ".tgz", ".tar"))
+                    info for info in files if info.filename.endswith((".tar.gz", ".tgz", ".tar"))
                 ]
                 if len(inner) == 1:
                     real = "tar" if inner[0].filename.endswith(".tar") else "tar.gz"

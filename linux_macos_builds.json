@@ -205,5 +205,59 @@
       "status": "queued",
       "idempotent_replay": false
     }
+  },
+  "mcamara-macos-app-r6": {
+    "status": 202,
+    "build_id": "build_bd0f0202bd25c498aa635874",
+    "body": {
+      "build_id": "build_bd0f0202bd25c498aa635874",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-linux-targz-r6": {
+    "status": 202,
+    "build_id": "build_cb87575150f8965da09a970d",
+    "body": {
+      "build_id": "build_cb87575150f8965da09a970d",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-linux-targz-r7": {
+    "status": 202,
+    "build_id": "build_8f835e17886b5a324f59d48a",
+    "body": {
+      "build_id": "build_8f835e17886b5a324f59d48a",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-linux-targz-r8": {
+    "status": 202,
+    "build_id": "build_bbdd4fce8f0af1969bb89cdd",
+    "body": {
+      "build_id": "build_bbdd4fce8f0af1969bb89cdd",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-macos-app-r9": {
+    "status": 202,
+    "build_id": "build_a1a59cb1ffaa9f50d125130e",
+    "body": {
+      "build_id": "build_a1a59cb1ffaa9f50d125130e",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-linux-targz-r9": {
+    "status": 202,
+    "build_id": "build_c483551c162102cd7622872c",
+    "body": {
+      "build_id": "build_c483551c162102cd7622872c",
+      "status": "queued",
+      "idempotent_replay": false
+    }
   }
 }
