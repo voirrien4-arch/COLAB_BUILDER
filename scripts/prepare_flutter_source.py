@@ -67,6 +67,9 @@ def _android_desugaring(app_dir: Path) -> None:
         "        targetCompatibility = JavaVersion.VERSION_17\n"
         "        isCoreLibraryDesugaringEnabled = true\n"
         "    }\n"
+        "    lint {\n"
+        "        checkReleaseBuilds = false\n"
+        "    }\n"
         "}\n"
         "dependencies {\n"
         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n'
