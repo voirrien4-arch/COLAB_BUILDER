@@ -7,7 +7,7 @@ APP_DIR="$1"
 FORMAT="$2"
 NAME="$3"
 BUNDLE="$APP_DIR/build/linux/x64/release/bundle"
-OUT="$APP_DIR/build/linux/x64/release"
+OUT="$(readlink -f "$APP_DIR/build/linux/x64/release")"
 
 if [ ! -d "$BUNDLE" ]; then
   echo "Linux bundle not found: $BUNDLE" >&2
@@ -52,6 +52,7 @@ EOF
     mkdir -p "$RPMBUILD"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
     tar -czf "$RPMBUILD/SOURCES/$NAME.tar.gz" -C "$BUNDLE" .
     cat > "$RPMBUILD/SPECS/$NAME.spec" <<EOF
+%define debug_package %{nil}
 Name: $NAME
 Version: 1.0.0
 Release: 1

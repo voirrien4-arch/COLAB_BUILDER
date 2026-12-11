@@ -7,7 +7,7 @@ APP_DIR="$1"
 FORMAT="$2"
 NAME="$3"
 APP="$APP_DIR/build/macos/Build/Products/Release/$NAME.app"
-OUT="$APP_DIR/build/macos"
+OUT="$(cd "$APP_DIR/build/macos" && pwd)"
 
 if [ ! -d "$APP" ]; then
   echo "macOS app bundle not found: $APP" >&2
