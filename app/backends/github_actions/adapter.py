@@ -57,7 +57,7 @@ PREFERRED_ARTIFACTS = {
     "web": "application-web.zip",
     "zip": "application-web.zip",
     "tar": "application-source.tar",
-    "gz": "application-source.tar.gz",
+    "gz": "application-linux.tar.gz",
 }
 
 CONCLUSION_MAP = {

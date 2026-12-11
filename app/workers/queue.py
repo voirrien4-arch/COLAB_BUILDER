@@ -43,7 +43,17 @@ class AsyncBuildQueue:
             heapq.heappop(self._heap)
             task = asyncio.create_task(self._run(build_id, command_json))
             self._pending.add(task)
-            task.add_done_callback(self._pending.discard)
+            task.add_done_callback(self._on_done)
+
+    def _on_done(self, task: asyncio.Task[None]) -> None:
+        self._pending.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            log.error("worker task failed", exc_info=exc, extra={"build_id": "unknown"})
+        # a slot freed up: start the next queued build
+        self._dispatch()
 
     def _active_count(self) -> int:
         return len(self._pending)

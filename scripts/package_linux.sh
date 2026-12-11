@@ -47,7 +47,7 @@ EOF
     dpkg-deb --build "$ROOT" "$OUT/$NAME.deb"
     ;;
   rpm)
-    RPMBUILD="$OUT/rpmbuild"
+    RPMBUILD="$(readlink -f "$OUT")/rpmbuild"
     rm -rf "$RPMBUILD"
     mkdir -p "$RPMBUILD"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
     tar -czf "$RPMBUILD/SOURCES/$NAME.tar.gz" -C "$BUNDLE" .
@@ -57,6 +57,7 @@ Version: 1.0.0
 Release: 1
 Summary: $APP_NAME_DISPLAY application built by COLAB_BUILDER
 License: Proprietary
+Source0: $NAME.tar.gz
 %description
 $APP_NAME_DISPLAY
 %prep
@@ -64,7 +65,7 @@ $APP_NAME_DISPLAY
 %build
 %install
 mkdir -p %{buildroot}/usr/lib/$NAME %{buildroot}/usr/bin
-cp -r * %{buildroot}/usr/lib/$NAME/
+cp -r %{_builddir}/$NAME-%{version}/* %{buildroot}/usr/lib/$NAME/
 ln -sf /usr/lib/$NAME/$NAME %{buildroot}/usr/bin/$NAME
 %files
 /usr/lib/$NAME
