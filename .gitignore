@@ -32,3 +32,7 @@ builds/
 *.log
 
 *.db
+poll_*.log
+poll_*_stdout.log
+linux_macos_builds.json
+uvicorn.log

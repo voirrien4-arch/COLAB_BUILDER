@@ -277,5 +277,32 @@
       "status": "queued",
       "idempotent_replay": false
     }
+  },
+  "mcamara-linux-targz-r11": {
+    "status": 202,
+    "build_id": "build_81e3a6f42e1041cc03860938",
+    "body": {
+      "build_id": "build_81e3a6f42e1041cc03860938",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-macos-app-r11": {
+    "status": 202,
+    "build_id": "build_3b60b788be9c889257045886",
+    "body": {
+      "build_id": "build_3b60b788be9c889257045886",
+      "status": "queued",
+      "idempotent_replay": false
+    }
+  },
+  "mcamara-macos-app-r12": {
+    "status": 202,
+    "build_id": "build_98ed236a01c04b082ffa64ac",
+    "body": {
+      "build_id": "build_98ed236a01c04b082ffa64ac",
+      "status": "queued",
+      "idempotent_replay": false
+    }
   }
 }
